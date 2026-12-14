@@ -1,54 +1,322 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>출입 현황판</title>
-<meta name="theme-color" content="#0F1726">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="출입 현황판">
-<meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="/favicon.png?v=1">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
-<style>
-  html, body { margin: 0; height: 100%; background: #0F1726; overflow: hidden; color: #EAF0F8; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
-  #bd { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #0F1726; }
-  .msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 20px; line-height: 1.7; color: #C9D4E5; }
-  .msg small { display: block; font-size: 15px; color: #9FB0C8; margin-top: 8px; }
-</style>
-</head>
-<body>
-<div class="msg" id="msg">출입 현황판을 여는 중...</div>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>출입 현황판</title><meta name="theme-color" content="#0F1726"><meta name="robots" content="noindex"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="출입 현황판"><link rel="manifest" href="/board/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=1"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1"><script>
+(function () {
+  var API = ['https:', '', 'script.google.com', 'macros', 's', 'AKfycbytOAh_jfFaGEj98X4Qb-ZSiFyppQhuOtnN6pMpDAfyclSmODz48FfbPmf0MiVrpDv9', 'exec'].join('/');
+  function R(s, f) { this.s = s; this.f = f; }
+  R.prototype.withSuccessHandler = function (s) { return new R(s, this.f); };
+  R.prototype.withFailureHandler = function (f) { return new R(this.s, f); };
+  R.prototype.api = function (body) {
+    var s = this.s, f = this.f;
+    fetch(API, { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: String(body) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { if (String(t).charAt(0) !== '{') throw new Error('응답 형식'); if (s) s(t); })
+      .catch(function (e) { if (f) f(e); });
+  };
+  window.google = { script: { run: new R(null, null) } };
+})();
+</script><base target="_top">
+<style>:root{--bg:#0F1726;--fg:#EAF0F8;--mu:#9FB0C8;--st:#1A2538;--main:#2A4E8C;--card:#172133;--line:#26344C;--sh:none;--who:#C9D4E5;--new:#3DDC84;--newg:rgba(61,220,132,.15);--newt:#0F1726;--po:#3B2A10;--pot:#FFC266;--pi:#10324A;--pit:#6CC7FF;--pc:#2D1F45;--pct:#C9A2FF;--pe:#26344C;--pet:#C9D4E5;--long:#FF8A7A;--warn:#FFC266}body.t-white{--bg:#FFFFFF;--fg:#111827;--mu:#5B6475;--st:#F1F4F8;--main:#1F4FA0;--card:#FFFFFF;--line:#D5DCE6;--sh:0 2px 6px rgba(17,24,39,.06);--who:#374151;--new:#16A34A;--newg:rgba(22,163,74,.14);--newt:#FFFFFF;--po:#FFF1DC;--pot:#9A5B00;--pi:#E3F1FF;--pit:#0B5CAD;--pc:#F1E8FF;--pct:#6B35C9;--pe:#EEF1F5;--pet:#374151;--long:#D92D20;--warn:#B25E00}body.t-gray{--bg:#E9EDF2;--fg:#111827;--mu:#5B6475;--st:#FFFFFF;--main:#1F4FA0;--card:#FFFFFF;--line:#D2D9E3;--sh:0 2px 6px rgba(17,24,39,.06);--who:#374151;--new:#16A34A;--newg:rgba(22,163,74,.14);--newt:#FFFFFF;--po:#FFF1DC;--pot:#9A5B00;--pi:#E3F1FF;--pit:#0B5CAD;--pc:#F1E8FF;--pct:#6B35C9;--pe:#EEF1F5;--pet:#374151;--long:#D92D20;--warn:#B25E00}body.t-green{--bg:#0D2416;--fg:#EEF6F0;--mu:#A6C3AF;--st:#143320;--main:#1F7A3A;--card:#123020;--line:#22492F;--sh:none;--who:#D3E5D8;--new:#4ADE80;--newg:rgba(74,222,128,.15);--newt:#0D2416;--po:#3D2C0E;--pot:#FFC266;--pi:#0F3445;--pit:#6CC7FF;--pc:#2E2144;--pct:#C9A2FF;--pe:#22492F;--pet:#D3E5D8;--long:#FF8A7A;--warn:#FFC266}body.t-black{--bg:#000000;--fg:#F5F5F5;--mu:#A3A3A3;--st:#151515;--main:#2A4E8C;--card:#111111;--line:#2B2B2B;--sh:none;--who:#D4D4D4;--new:#3DDC84;--newg:rgba(61,220,132,.15);--newt:#000000;--po:#3B2A10;--pot:#FFC266;--pi:#10324A;--pit:#6CC7FF;--pc:#2D1F45;--pct:#C9A2FF;--pe:#2B2B2B;--pet:#D4D4D4;--long:#FF8A7A;--warn:#FFC266}
+
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden}
+.app{height:100%;display:flex;flex-direction:column;gap:1.6vh;padding:2.2vh 2.2vw}
+.hd{display:flex;align-items:center;gap:1.4vw;flex-wrap:wrap}
+.logo{width:clamp(36px,4.2vw,56px);height:clamp(36px,4.2vw,56px);border-radius:50%;background:#fff;object-fit:contain;flex:none;border:1px solid var(--line)}
+.ttl{font-size:clamp(20px,2.3vw,32px);font-weight:800;line-height:1.15}.ttl small{display:block;font-size:clamp(12px,1.2vw,16px);font-weight:500;color:var(--mu);margin-top:3px}
+.sp{flex:1}
+.sum{display:flex;gap:.9vw}.st{background:var(--st);border-radius:14px;padding:.9vh 1.3vw;min-width:clamp(86px,9vw,140px)}.st span{color:var(--mu);font-size:clamp(11px,1.1vw,15px)}.st b{display:block;font-size:clamp(22px,2.7vw,38px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.st.main{background:var(--main);color:#fff}.st.main span{color:rgba(255,255,255,.85)}
+.clock{text-align:right}.clock b{font-size:clamp(26px,3.3vw,46px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1}.clock span{display:block;color:var(--mu);font-size:clamp(12px,1.2vw,16px);margin-top:4px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(260px,28vw,420px),1fr));gap:1.2vw;align-content:start;overflow:hidden}
+.c{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);border-radius:16px;padding:1.6vh 1.3vw;display:flex;flex-direction:column;gap:.6vh;position:relative;min-width:0}
+.c.new{border:2px solid var(--new);box-shadow:0 0 0 4px var(--newg)}
+.c.in{animation:cIn .6s cubic-bezier(.2,.8,.3,1) both,cGlow 1.2s .6s ease-in-out 2}
+@keyframes cIn{from{opacity:0;transform:translateX(5vw)}to{opacity:1;transform:none}}
+@keyframes cGlow{0%,100%{box-shadow:0 0 0 4px var(--newg)}50%{box-shadow:0 0 2.4vw .5vw rgba(34,197,94,.75)}}
+@media (prefers-reduced-motion:reduce){.c.in{animation:none}}
+.c .tag{position:absolute;top:1.2vh;right:1vw;background:var(--new);color:var(--newt);font-weight:800;font-size:clamp(11px,1.05vw,14px);padding:2px 9px;border-radius:999px}
+.no{font-size:clamp(12px,1.2vw,16px);color:var(--mu);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:76px}
+.car{font-size:calc(clamp(24px,3vw,42px) * var(--zc,1));font-weight:900;letter-spacing:-.5px;line-height:1.1;overflow-wrap:anywhere}
+.who{font-size:calc(clamp(13px,1.35vw,18px) * var(--zw,1));color:var(--who);overflow-wrap:anywhere}
+.ft{display:flex;align-items:flex-end;gap:8px;margin-top:2px;flex-wrap:wrap}
+.pp{font-size:calc(clamp(12px,1.2vw,16px) * var(--zp,1));font-weight:800;padding:.2em .7em;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.p-out{background:var(--po);color:var(--pot)}.p-in{background:var(--pi);color:var(--pit)}.p-cy{background:var(--pc);color:var(--pct)}.p-etc{background:var(--pe);color:var(--pet)}
+.tm{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.tm b{font-size:calc(clamp(16px,1.6vw,22px) * var(--zt,1))}.tm span{display:block;font-size:calc(clamp(11px,1.05vw,14px) * var(--zt,1));color:var(--mu)}
+.c.long .tm b,.c.long .tm span{color:var(--long)}
+.many .car{font-size:calc(clamp(20px,2.2vw,30px) * var(--zc,1))}.many .c{padding:1.1vh 1vw}.many .who{font-size:calc(clamp(12px,1.1vw,15px) * var(--zw,1))}
+.empty{grid-column:1/-1;border:2px dashed var(--line);border-radius:16px;padding:8vh 2vw;text-align:center;color:var(--mu);font-size:clamp(16px,1.8vw,24px)}
+.bar{display:flex;gap:1vw;align-items:center;background:var(--st);border-radius:12px;padding:1.2vh 1.3vw;font-size:clamp(13px,1.3vw,17px);min-width:0}
+.bar .lb{color:var(--warn);font-weight:800;white-space:nowrap}.bar .rl{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bar .out{margin-left:auto;color:var(--mu);white-space:nowrap}
+.off{position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#B42318;color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:700;display:none}
+.vbtn{position:fixed;right:2vw;bottom:9vh;z-index:50;background:#b26a00;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-size:clamp(14px,2.2vh,20px);font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.tap{position:fixed;left:50%;transform:translateX(-50%);bottom:12vh;background:rgba(42,78,140,.95);color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer}
+.more{color:var(--warn);font-size:clamp(12px,1.2vw,16px);font-weight:700;margin:-.6vh 0}
+.kio{height:100%;display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:1.6vw}
+.kl{background:#fff;color:#111827;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2.4vh 1.6vw;text-align:center;min-height:0}
+.kl .krb{width:100%;margin-top:2.2vh;text-align:left;background:#f4f5f7}
+.kco{font-size:clamp(13px,1.9vh,18px);color:#6b7280;font-weight:700}.kt{font-size:clamp(26px,4.4vh,46px);font-weight:900;letter-spacing:-.5px}.ks{font-size:clamp(15px,2.4vh,23px);color:#4b5563;margin:.6vh 0 2.2vh}
+.kqw{background:#fff;padding:10px;border-radius:12px;line-height:0}#kqb img,#kqb canvas{display:block}.kqe{line-height:1.5;color:#b42318;font-size:16px;padding:40px 10px}
+.kc{margin-top:2vh;font-size:clamp(15px,2.3vh,22px);color:#374151}.kc b{font-size:1.3em;color:#111827;font-variant-numeric:tabular-nums}
+.kbar{width:min(62%,440px);height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:1vh}.kbar i{display:block;height:100%;background:#2457c5;transition:width 1s linear}
+.kn{margin-top:1.6vh;font-size:clamp(12px,1.7vh,16px);color:#6b7280}
+.kr{display:flex;flex-direction:column;gap:1.6vh;min-width:0;min-height:0}.kr .sum .st{flex:1}
+.klst{flex:1;min-height:0;overflow:hidden}
+.ki{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:1.1vh .3vw}.ki b{font-size:clamp(18px,2.9vh,28px);font-weight:800;overflow-wrap:anywhere}.ki small{display:block;color:var(--mu);font-size:clamp(12px,1.8vh,16px)}.ki span{color:var(--who);font-size:clamp(14px,2.1vh,19px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.krb{background:var(--st);border-radius:12px;padding:1.4vh 1.3vw}.krb .lb{color:var(--warn);font-weight:800;font-size:clamp(14px,2vh,19px);margin-bottom:.4vh}.krb .kr1{font-size:clamp(14px,2.1vh,20px);line-height:1.45;padding:.35vh 0}
+.rl.mq{text-overflow:clip}.rl.mq>span{display:inline-block;padding-left:100%;white-space:nowrap;animation:mq linear infinite;will-change:transform}@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.rl.mq>span{animation:none;padding-left:0}.rl.mq{text-overflow:ellipsis}}
+.kg{flex:1;min-height:0;background:var(--st);border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden;display:flex;align-items:center;gap:2vw;padding:5vh 2vw 2vh 3.6vw}
+.kgh{position:absolute;left:1.8vw;top:2vh;font-size:clamp(18px,3.4vh,34px);font-weight:900;color:var(--fg)}
+.kgw{flex:none;width:150px;height:286px;transform-origin:center}
+.kgp{width:150px;height:286px;border-radius:24px;background:#0b0f1a;border:3px solid #3b4a72;position:relative}
+.kgp:before{content:"";position:absolute;top:5px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:4px;background:#2b3655}
+.kgs{position:absolute;top:14px;left:8px;right:8px;bottom:10px;border-radius:14px;background:#f4f5f2;overflow:hidden;opacity:0;transition:opacity .35s;color:#111;text-align:left}
+.kgs.on{opacity:1}.kgs.kgcam{background:#20242c}
+.kgvf{position:absolute;left:50%;top:44%;width:92px;height:92px;margin:-46px 0 0 -46px;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/18px 18px;border:6px solid #fff}
+.kgfr{position:absolute;left:50%;top:44%;width:112px;height:112px;margin:-56px 0 0 -56px;border:3px solid #ffd54a;border-radius:10px;animation:kgfr 1s ease-in-out infinite alternate}@keyframes kgfr{to{transform:scale(.92)}}
+.kgpop{position:absolute;left:10px;right:10px;bottom:16px;background:#fff;color:#1d5e2a;font-size:11px;font-weight:800;border-radius:9px;padding:7px 8px;text-align:center;transform:translateY(60px);transition:transform .4s .9s}.kgs.on .kgpop{transform:none}
+.kgtop{background:#1d5e2a;color:#fff;font-size:11.5px;font-weight:800;padding:9px 9px 7px}
+.kgfl{margin:4px 8px 0;font-size:9px;color:#666;font-weight:700}.kgin{margin:0 8px}.kgin i{display:block;font-style:normal;height:18px;border:1px solid #ccc;border-radius:5px;background:#fff;font-size:10.5px;color:#111;padding:2px 5px;white-space:nowrap;overflow:hidden;width:0;max-width:100%}
+.kgs.on .kgin i{animation:kgty .55s steps(8) forwards}@keyframes kgty{from{width:0}to{width:100%}}
+.kgpp{display:flex;gap:3px;margin:2px 8px 0}.kgpc{font-size:7.5px;border:1px solid #ccc;border-radius:99px;padding:2px 4px;background:#fff;color:#333;white-space:nowrap}
+.kgs.on .kgpc.kgy{animation:kgpk .3s 2.2s forwards}@keyframes kgpk{to{background:#1d5e2a;color:#fff;border-color:#1d5e2a}}
+.kgbt{position:absolute;left:8px;right:8px;bottom:8px;background:#1d5e2a;color:#fff;font-size:10.5px;font-weight:800;border-radius:7px;padding:7px;text-align:center}
+.kgrl{margin:6px 8px 0;background:#fff;border:1px solid #e3e2dd;border-radius:6px;font-size:9px;padding:4px 6px;color:#333}
+.kgsg{margin:7px 8px 0;height:62px;border:1px solid #aaa;border-radius:6px;background:#fff}.kgsg svg{display:block;width:100%;height:100%}
+.kgsg path{stroke:#111;stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:260;stroke-dashoffset:260}.kgs.on .kgsg path{animation:kgdr 1.4s .5s ease forwards}@keyframes kgdr{to{stroke-dashoffset:0}}
+.kgpa{margin:10px 8px 0;border:2px solid #1d5e2a;border-radius:10px;text-align:center;background:#fff}.kgpa b{display:block;background:#1d5e2a;color:#fff;font-size:9.5px;padding:4px}.kgpa em{display:block;font-style:normal;font-size:46px;font-weight:900;color:#1d5e2a;line-height:1;margin:6px 0 2px}.kgpa small{display:block;font-size:9px;color:#777;margin-bottom:7px}
+.kgex{position:absolute;left:8px;right:8px;bottom:8px;border:2px solid #1d5e2a;color:#1d5e2a;font-size:10.5px;font-weight:800;border-radius:7px;padding:6px;text-align:center;background:#fff}.kgs.on .kgex{animation:kgpl 1s 1s ease-in-out infinite alternate}@keyframes kgpl{to{background:#1d5e2a;color:#fff}}
+.kgx{flex:1;min-width:0}
+.kgd{display:flex;gap:10px;margin-bottom:2.6vh}.kgd i{flex:1;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.kgd i u{display:block;height:100%;width:0;background:#4f7df0}.kgd i.dn u{width:100%}.kgd i.on u{animation:kgpg 4s linear forwards}@keyframes kgpg{to{width:100%}}
+.kgn{font-size:clamp(16px,min(3.4vh,1.8vw),34px);font-weight:900;color:var(--pit)}
+.kgt{font-size:clamp(26px,min(7vh,3.6vw),72px);font-weight:900;line-height:1.25;margin:1vh 0 1.6vh;letter-spacing:-1px}
+.kgde{font-size:clamp(16px,min(3.4vh,1.8vw),34px);color:var(--who);line-height:1.5}
+.kgtx{animation:kgin .45s ease}@keyframes kgin{from{opacity:0;transform:translateY(8px)}}
+.kga{position:absolute;left:1.2vw;top:52%;font-size:40px;color:#ffd54a;transform:translateY(-50%);animation:kgar .7s ease-in-out infinite alternate;opacity:0}.kg.kg1 .kga{opacity:1}@keyframes kgar{to{transform:translate(-6px,-50%)}}
+@media (orientation:portrait){.kg,.kr{display:none}}
+@media (prefers-reduced-motion:reduce){.kgfr,.kga,.kgs.on .kgex{animation:none}}
+.kemp{color:var(--mu);text-align:center;padding:6vh 1vw;font-size:clamp(14px,2vh,19px)}
+@media (orientation:portrait){.kio{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}}
+.msg{margin:auto;text-align:center;font-size:clamp(16px,2vw,26px);color:var(--who);line-height:1.7}
+</style></head><body><div class="app" id="app"><div class="msg">출입 현황판을 불러오는 중...</div></div><div class="off" id="off">연결 끊김</div>
 <script>
-var GW = 'https://script.google.com/macros/s/AKfycbytOAh_jfFaGEj98X4Qb-ZSiFyppQhuOtnN6pMpDAfyclSmODz48FfbPmf0MiVrpDv9/exec';
-var KEY = 'sgt_board_k';
-function getK() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-function putK(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-var h = (location.hash || '').match(/k=([A-Za-z0-9]+)/);
-if (h) { putK(h[1]); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-var k = h ? h[1] : getK();
-var app = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
-var msg = document.getElementById('msg');
-if (!k) {
-  msg.innerHTML = '현황판 주소가 아직 없습니다.<small>세양 출입관리 → 사업장 → QR·설정 → [주소 복사]로 받은 주소를<br>이 태블릿 크롬에서 한 번 열어 주세요.</small>';
-} else {
-  var f = document.createElement('iframe');
-  f.id = 'bd'; f.title = '출입 차량 현황';
-  f.setAttribute('allow', 'fullscreen; screen-wake-lock');
-  f.src = GW + '?v=board&k=' + encodeURIComponent(k) + (app ? '&app=1' : '');
-  f.onload = function () { msg.style.display = 'none'; };
-  document.body.appendChild(f);
+var APP = (function () { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })(), K = (function () { var h = (location.hash || '').match(/k=([A-Za-z0-9]+)/), k = ''; try { if (h) { localStorage.setItem('sgt_board_k', h[1]); history.replaceState(null, '', location.pathname); } k = h ? h[1] : (localStorage.getItem('sgt_board_k') || ''); } catch (e) { k = h ? h[1] : ''; } return k; })(), D = null, OFF = 0, timer = null, fails = 0, lastOk = '';
+function $(s) { return document.querySelector(s); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function call(a, d) {
+  return new Promise(function (ok, no) {
+    if (!(window.google && google.script && google.script.run)) return no(new Error('주소로 다시 열어 주세요.'));
+    google.script.run.withSuccessHandler(function (raw) { var r; try { r = JSON.parse(raw); } catch (e) { return no(new Error('응답 오류')); } if (r.ok) ok(r.data); else no(new Error(r.error || '오류')); })
+      .withFailureHandler(function () { no(new Error('연결 오류')); }).api(JSON.stringify({ action: a, data: d }));
+  });
+}
+function secOf(t) { var p = String(t || '').split(':'); return (Number(p[0]) || 0) * 3600 + (Number(p[1]) || 0) * 60 + (Number(p[2]) || 0); }
+function nowSec() { var d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + OFF; }
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function stay(at) { var m = Math.max(0, Math.floor((nowSec() - secOf(at)) / 60)); return m < 60 ? m + '분째' : Math.floor(m / 60) + '시간 ' + (m % 60) + '분째'; }
+function pcls(p) { p = String(p || ''); return /입고/.test(p) ? 'p-in' : /출고/.test(p) ? 'p-out' : /컨테이너|반출|반입/.test(p) ? 'p-cy' : 'p-etc'; }
+function dayName(ymd) { var d = new Date(ymd + 'T00:00:00'); return isNaN(d) ? '' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'.charAt(d.getDay()) + ')'; }
+function tick() {
+  var s = nowSec(), c = $('#clk'); if (c) c.textContent = two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-at]'), function (e) {
+    var at = e.getAttribute('data-at'), m = (nowSec() - secOf(at)) / 60, card = e.closest('.c');
+    e.textContent = stay(at);
+    if (card) { card.classList.toggle('long', m >= 60); var nw = m < 1.5; card.classList.toggle('new', nw); var tg = card.querySelector('.tag'); if (tg) tg.style.display = nw ? '' : 'none'; }
+  });
+}
+var THEMES = ['navy', 'white', 'gray', 'green', 'black'];
+function theme(t) { if (THEMES.indexOf(t) < 0) t = 'navy'; var c = 't-' + t; if (document.body.className.indexOf(c) < 0) { THEMES.forEach(function (x) { document.body.classList.remove('t-' + x); }); document.body.classList.add(c); } }
+function fsz(f) { var m = { car: '--zc', who: '--zw', pp: '--zp', tm: '--zt' }; Object.keys(m).forEach(function (k) { var v = Number(f[k]) || 100; document.body.style.setProperty(m[k], String(Math.max(50, Math.min(300, v)) / 100)); }); }
+var SEEN = null;
+function draw() {
+  if (D && D.theme) theme(D.theme);
+  if (D) fsz(D.fs || {});
+  var a = $('#app');
+  if (!D) return;
+  if (!D.on) { a.innerHTML = '<div class="msg">' + (D.bad ? '이 현황판 주소는 더 이상 쓰지 않습니다.<br>사무실에서 새 주소를 받아 주세요.' : '현황판이 꺼져 있습니다.<br>사무실에 문의해 주세요.') + '</div>'; return; }
+  if (D.qr !== undefined) return drawK();
+  var L = D.list || [];
+  var seen = {}, fresh = SEEN;
+  var cards = L.length ? L.map(function (r) {
+    var k = (D.today || '') + '|' + r.no; seen[k] = 1;
+    return '<div class="c' + (fresh && !fresh[k] ? ' in' : '') + '"><span class="tag" style="display:none">방금 입장</span><div class="no">No.' + esc(two(r.no)) + (r.company ? ' · ' + esc(r.company) : '') + '</div>' +
+      '<div class="car">' + esc(r.car || '차량 없음') + '</div>' +
+      '<div class="who">' + esc(r.nm || '') + (r.ref ? (r.nm ? ' · ' : '') + '오더번호: ' + esc(r.ref) : '') + '</div>' +
+      '<div class="ft"><span class="pp ' + pcls(r.purpose) + '">' + esc(r.purpose || '방문') + '</span><div class="tm"><b>' + esc(r.at) + '</b><span data-at="' + esc(r.at) + '">' + stay(r.at) + '</span></div></div></div>';
+  }).join('') : '<div class="empty">지금 사내에 등록된 차량이 없습니다.<br><span style="font-size:.75em">기사님이 정문 QR로 등록하면 여기에 바로 표시됩니다.</span></div>';
+  SEEN = seen;
+  var outs = (D.outs || []).map(function (o) { return 'No.' + two(o.no) + ' ' + (o.car || '') + ' (' + o.outAt + ')'; }).join(' · ');
+  a.innerHTML = '<div class="hd">' + (D.logo ? '<img class="logo" src="' + esc(D.logo) + '" alt="">' : '') + '<div class="ttl">출입 차량 현황<small>' + esc(D.company) + ' · 기사님 QR 등록 시 자동 표시</small></div><span class="sp"></span>' +
+    '<div class="sum"><div class="st main"><span>지금 사내</span><b>' + L.length + '대</b></div><div class="st"><span>오늘 입장</span><b>' + (D.total || 0) + '</b></div><div class="st"><span>오늘 퇴장</span><b>' + (D.out || 0) + '</b></div></div>' +
+    '<div class="clock"><b id="clk"></b><span>' + esc(dayName(D.today)) + '</span></div></div>' +
+    '<div class="grid' + (L.length > 9 ? ' many' : '') + '">' + cards + '</div>' +
+    '<div class="bar"><span class="lb">⚠ 안전</span><span class="rl">' + esc((D.rules || []).join(' · ')) + '</span>' + (outs ? '<span class="out">방금 퇴장: ' + esc(outs) + '</span>' : '') + '</div>';
+  tick(); fitGrid(); marq();
+}
+function marq() {
+  var r = $('.bar .rl'); if (!r || r.scrollWidth <= r.clientWidth + 2) return;
+  var t = r.textContent;
+  r.classList.add('mq'); r.innerHTML = '<span>' + esc(t) + '</span>';
+  var s = r.firstChild, dur = Math.max(12, (s.offsetWidth) / 70);
+  s.style.animationDuration = dur + 's'; s.style.animationDelay = '-' + ((Date.now() / 1000) % dur).toFixed(2) + 's';
+}
+var QRU = '', QRS = 0, QRT = 0, KW = false;
+function qrLib() {
+  if (window.QRCode) return Promise.resolve();
+  if (qrLib.p) return qrLib.p;
+  qrLib.p = new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = ['https:', '', 'cdnjs.cloudflare.com', 'ajax', 'libs', 'qrcodejs', '1.0.0', 'qrcode.min.js'].join('/'); sc.onload = ok; sc.onerror = function () { qrLib.p = null; no(new Error('qr')); }; document.head.appendChild(sc); });
+  return qrLib.p;
+}
+var KGI = 0, KGT = 0;
+var KG_STEP = [['1단계', '휴대폰 카메라로<br>왼쪽 QR을 찍으세요', '카메라를 QR에 대면 뜨는<br>「출입 등록」을 누르세요.'],
+  ['2단계', '정보를 입력하고<br>방문 목적을 고르세요', '이름·휴대폰·회사·차량번호를 입력하고<br>방문 목적(예: 셀라니즈 출고)을 누르세요.'],
+  ['3단계', '안전수칙을 읽고<br>서명하세요', '서명까지 하면 등록이 끝납니다.'],
+  ['4단계', '출입번호가 나오면 끝!<br>나갈 때 「퇴장」 누르기', '이 화면은 닫지 말고 그대로 두세요.']];
+var KG_HTML = '<div class="kg kg1" id="kg"><span class="kga">◀</span><div class="kgh">처음 오셨나요? 등록 방법</div><div class="kgw" id="kgw"><div class="kgp">' +
+  '<div class="kgs kgcam"><div class="kgfr"></div><div class="kgvf"></div><div class="kgpop">🔗 출입 등록 열기</div></div>' +
+  '<div class="kgs"><div class="kgtop">출입 등록</div>' + [['이름', '홍길동'], ['휴대폰', '010-1234-5678'], ['회사', '한울물류'], ['차량번호', '부산 82사 4417']].map(function (x, i) { return '<div class="kgfl">' + x[0] + '</div><div class="kgin"><i style="animation-delay:' + (0.1 + i * 0.45).toFixed(2) + 's">' + x[1] + '</i></div>'; }).join('') +
+  '<div class="kgfl">방문 목적</div><div class="kgpp"><span class="kgpc">바스프 출고</span><span class="kgpc kgy">셀라니즈 출고</span></div><div class="kgbt">다음 → 안전수칙</div></div>' +
+  '<div class="kgs"><div class="kgtop">사내 안전수칙</div><div class="kgrl">🚗 구내 속도 10km/h</div><div class="kgrl">🦺 안전화·운동화 착용</div><div class="kgrl">🚭 지정 장소 외 금연</div>' +
+  '<div class="kgsg"><svg viewBox="0 0 130 62"><path d="M12 40 C20 10,30 10,32 38 S48 50,52 24 S66 8,70 36 S86 52,94 22 S110 14,118 40"/></svg></div><div class="kgbt">수칙을 지키겠습니다 · 등록</div></div>' +
+  '<div class="kgs"><div class="kgtop">등록되었습니다 ✓</div><div class="kgpa"><b>오늘 출입번호</b><em>05</em><small>10:45 입장 · 한울물류</small></div><div class="kgex">나갈 때 · 퇴장</div></div>' +
+  '</div></div><div class="kgx"><div class="kgd"><i><u></u></i><i><u></u></i><i><u></u></i><i><u></u></i></div><div id="kgtx"></div></div></div>';
+function kgShow() {
+  var g = $('#kg'); if (!g) { if (KGT) { clearInterval(KGT); KGT = 0; } return; }
+  Array.prototype.forEach.call(g.querySelectorAll('.kgs'), function (x, j) { x.classList.remove('on'); void x.offsetWidth; if (j === KGI) x.classList.add('on'); });
+  Array.prototype.forEach.call(g.querySelectorAll('.kgd i'), function (x, j) { x.className = j < KGI ? 'dn' : j === KGI ? 'on' : ''; x.innerHTML = '<u></u>'; });
+  var t = $('#kgtx'), s = KG_STEP[KGI]; t.className = ''; void t.offsetWidth; t.className = 'kgtx';
+  t.innerHTML = '<div class="kgn">' + s[0] + '</div><div class="kgt">' + s[1] + '</div><div class="kgde">' + s[2] + '</div>';
+  g.className = 'kg kg' + (KGI + 1);
+}
+function kgFit() {
+  var g = $('#kg'), w = $('#kgw'); if (!g || !w) return;
+  var k = Math.max(0.6, Math.min(3.2, (g.clientHeight - 110) / 290, (g.clientWidth * 0.4) / 150));
+  w.style.transform = 'scale(' + k.toFixed(3) + ')'; w.style.margin = '0 ' + Math.round(75 * (k - 1)) + 'px';
+}
+function drawK() {
+  var a = $('#app'), L = D.list || [];
+  if (!D.qr) { a.innerHTML = '<div class="msg">태블릿 QR 접수가 꺼져 있습니다.<br>그룹웨어 출입 기록 → QR·설정에서 켜 주세요.</div>'; QRU = ''; return; }
+  if (!$('#kqb')) {
+    a.innerHTML = '<div class="kio"><div class="kl"><div class="kco">' + esc(D.company || '') + '</div><div class="kt">출입 등록</div><div class="ks">휴대폰 카메라로 QR을 찍어 주세요</div>' +
+      '<div class="kqw"><div id="kqb"></div></div><div class="kc" id="kc"></div><div class="kbar"><i id="kbi"></i></div><div class="kn">사진으로 찍어 두거나 다른 사람에게 보내면 등록되지 않습니다</div>' +
+      '<div class="krb"><div class="lb">⚠ 안전수칙</div><div id="krl"></div></div></div>' +
+      '<div class="kr">' + KG_HTML + '</div></div>';
+    QRU = ''; KGI = 0; if (KGT) { clearInterval(KGT); KGT = 0; }
+  }
+  kgFit(); if (!KGT) { kgShow(); KGT = setInterval(function () { KGI = (KGI + 1) % 4; kgShow(); }, 4000); }
+  $('#krl').innerHTML = (D.rules || []).map(function (x) { return '<div class="kr1">· ' + esc(x) + '</div>'; }).join('');
+  var px = Math.max(170, Math.floor(Math.min(window.innerHeight * (window.innerWidth > window.innerHeight ? 0.34 : 0.5), window.innerWidth * (window.innerWidth > window.innerHeight ? 0.2 : 0.6))));
+  if (D.qr.url !== QRU || px !== QRS) {
+    var url = D.qr.url, box = $('#kqb');
+    qrLib().then(function () {
+      if (!D || !D.qr || D.qr.url !== url) return;
+      box.innerHTML = ''; new window.QRCode(box, { text: url, width: px, height: px, correctLevel: window.QRCode.CorrectLevel.M }); QRU = url; QRS = px;
+    }).catch(function () { box.innerHTML = '<div class="kqe">QR을 그리지 못했습니다.<br>인터넷 연결을 확인해 주세요.</div>'; QRU = ''; });
+  }
+  QRT = Date.now() + D.qr.left * 1000; KW = false; ktick();
+}
+function ktick() {
+  var c = $('#kc'); if (!c || !D || !D.qr) return;
+  var left = Math.max(0, Math.ceil((QRT - Date.now()) / 1000));
+  c.innerHTML = '이 QR은 <b>' + Math.floor(left / 60) + ':' + two(left % 60) + '</b> 뒤에 바뀝니다';
+  var bi = $('#kbi'); if (bi) bi.style.width = Math.min(100, left / 3) + '%';
+  if (left <= 0 && !KW) { KW = true; setTimeout(load, 1500); }
+}
+setInterval(ktick, 1000);
+function fitGrid() {
+  var g = $('.grid'); if (!g) return;
+  var cs = g.querySelectorAll('.c'), n = cs.length - 1, hid = 0;
+  while (g.scrollHeight > g.clientHeight + 2 && n > 0) { cs[n].style.display = 'none'; n--; hid++; }
+  var m = g.querySelector('.more'); if (m) m.remove();
+  if (hid) {
+    var d = document.createElement('div'); d.className = 'more'; d.textContent = '뒤에 온 차 ' + hid + '대는 화면이 좁아 숨김 (지금 사내 숫자에는 포함)'; g.parentNode.insertBefore(d, g);
+    if (g.scrollHeight > g.clientHeight + 2 && n > 0) { cs[n].style.display = 'none'; d.textContent = '뒤에 온 차 ' + (hid + 1) + '대는 화면이 좁아 숨김 (지금 사내 숫자에는 포함)'; }
+  }
+}
+var VP = null, VDAY = '', VQ = [], VBUSY = false, VON = false, VAC = null, VVO = null;
+var VDIG = { '0': '공', '1': '일', '2': '이', '3': '삼', '4': '사', '5': '오', '6': '육', '7': '칠', '8': '팔', '9': '구' };
+function vPlate(s) { return String(s || '').replace(/\s/g, '').replace(/(\d+)/g, function (m) { return ' ' + m.split('').map(function (c) { return VDIG[c]; }).join('') + ' '; }).replace(/\s+/g, ' ').trim(); }
+function vCan() { return 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'; }
+function vWant() { var v = (D && D.voice) || { in: true, out: true }; return !!(D && D.on && D.qr === undefined && (v.in || v.out) && vCan()); }
+function vVoice() { try { var a = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); }); VVO = a.filter(function (x) { return /google/i.test(x.name); })[0] || a[0] || null; } catch (e) { VVO = null; } }
+function vChime() {
+  try {
+    VAC = VAC || new (window.AudioContext || window.webkitAudioContext)(); if (VAC.state === 'suspended') VAC.resume();
+    var t = VAC.currentTime;
+    [[880, 0], [660, 0.32]].forEach(function (n) { var o = VAC.createOscillator(), g = VAC.createGain(); o.type = 'sine'; o.frequency.value = n[0]; g.gain.setValueAtTime(0.0001, t + n[1]); g.gain.exponentialRampToValueAtTime(0.4, t + n[1] + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + 0.6); o.connect(g); g.connect(VAC.destination); o.start(t + n[1]); o.stop(t + n[1] + 0.65); });
+  } catch (e) {}
+}
+function vNext() {
+  if (VBUSY || !VQ.length) return;
+  VBUSY = true; var txt = VQ.shift(), done = false;
+  var fin = function () { if (done) return; done = true; setTimeout(function () { VBUSY = false; vNext(); }, 700); };
+  vChime();
+  setTimeout(function () {
+    try {
+      if (!VVO) vVoice();
+      var u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; if (VVO) u.voice = VVO; u.rate = 1; u.onend = fin; u.onerror = fin;
+      speechSynthesis.speak(u);
+    } catch (e) { fin(); }
+    setTimeout(fin, 2500 + txt.length * 220);
+  }, 900);
+}
+function vSay(txt) { if (!VON) return; if (VQ.length < 8) VQ.push(txt); vNext(); }
+function vUnlock() {
+  if (VON || !vCan()) return; VON = true;
+  try { VAC = VAC || new (window.AudioContext || window.webkitAudioContext)(); if (VAC.state === 'suspended') VAC.resume(); } catch (e) {}
+  try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch (e) {}
+  vVoice(); vBtn(); VQ.push('안내 방송을 켰습니다.'); vNext();
+}
+function vBtn() {
+  var b = document.querySelector('.vbtn'), need = vWant() && !VON;
+  if (need && !b) { b = document.createElement('button'); b.className = 'vbtn'; b.textContent = '🔊 화면을 눌러 안내 방송 켜기'; b.addEventListener('click', function (e) { e.stopPropagation(); vUnlock(); }); document.body.appendChild(b); }
+  if (!need && b) b.remove();
+}
+function voiceCheck() {
+  if (!D || !D.on || D.qr !== undefined) { vBtn(); return; }
+  var cur = {}; (D.list || []).forEach(function (r) { cur[(D.today || '') + '|' + r.no] = r.car || ''; });
+  if (!VP || VDAY !== D.today) { VP = cur; VDAY = D.today; vBtn(); return; }
+  var v = D.voice || { in: true, out: true }, add = [], gone = [];
+  Object.keys(cur).forEach(function (k) { if (!(k in VP)) add.push(cur[k]); });
+  Object.keys(VP).forEach(function (k) { if (!(k in cur)) gone.push(VP[k]); });
+  VP = cur;
+  if (v.in && add.length <= 5) add.forEach(function (c) { vSay(c ? vPlate(c) + ' 차량, 입차하였습니다.' : '차량이 입차하였습니다.'); });
+  if (v.out && gone.length <= 3) gone.forEach(function (c) { vSay(c ? vPlate(c) + ' 차량이 퇴장하였습니다.' : '차량이 퇴장하였습니다.'); });
+  vBtn();
+}
+document.addEventListener('click', function () { if (vWant()) vUnlock(); });
+try { speechSynthesis.onvoiceschanged = vVoice; } catch (e) {}
+function load() {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  call('boardData', { k: K }).then(function (d) {
+    fails = 0; D = d; if (d && d.now) OFF = secOf(d.now) - (function () { var x = new Date(); return x.getHours() * 3600 + x.getMinutes() * 60 + x.getSeconds(); })();
+    lastOk = d && d.now ? String(d.now).slice(0, 5) : ''; $('#off').style.display = 'none'; draw(); voiceCheck();
+    timer = setTimeout(load, 12000);
+  }).catch(function () {
+    fails++; var o = $('#off'); o.textContent = '연결 끊김' + (lastOk ? ' · 마지막 갱신 ' + lastOk : '') + ' · 다시 연결 중'; o.style.display = 'block';
+    if (!D) $('#app').innerHTML = '<div class="msg">연결하지 못했습니다. 인터넷을 확인해 주세요.<br>잠시 뒤 자동으로 다시 시도합니다.</div>';
+    timer = setTimeout(load, Math.min(60000, 8000 * fails));
+  });
 }
 var wl = null;
 function keepOn() {
-  try { if (navigator.wakeLock && !wl && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (x) { wl = x; x.addEventListener('release', function () { wl = null; }); }).catch(function () {}); } catch (e) {}
+  try { if (navigator.wakeLock && !wl) navigator.wakeLock.request('screen').then(function (x) { wl = x; x.addEventListener('release', function () { wl = null; }); }).catch(function () {}); } catch (e) {}
 }
-keepOn();
-document.addEventListener('visibilitychange', keepOn);
-document.addEventListener('pointerdown', keepOn);
-if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/sw.js').catch(function () {}); } catch (e) {} }
-</script>
-</body>
-</html>
+function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function goFull() { keepOn(); try { var el = document.documentElement; var f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) { var r = f.call(el); if (r && r.catch) r.catch(function () {}); } } catch (e) {} }
+function tapHint() {
+  if (APP || isFull() || document.querySelector('.tap')) return;
+  var t = document.createElement('div'); t.className = 'tap'; t.textContent = '화면을 한 번 눌러 주세요 · 전체 화면·꺼짐 방지';
+  document.body.appendChild(t);
+  setTimeout(function () {
+    document.addEventListener('click', function f() { document.removeEventListener('click', f); t.remove(); goFull(); });
+  }, 300);
+}
+function fsChange() { if (!isFull()) setTimeout(tapHint, 600); else { var t = document.querySelector('.tap'); if (t) t.remove(); } }
+document.addEventListener('fullscreenchange', fsChange);
+document.addEventListener('webkitfullscreenchange', fsChange);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { keepOn(); load(); } });
+setInterval(tick, 15000);
+setInterval(function () { var c = $('#clk'); if (c) { var s = nowSec(); c.textContent = two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60); } }, 1000);
+window.addEventListener('resize', function () { if (D) draw(); });
+tapHint(); if (APP) keepOn(); load();
+</script><script>if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/sw.js').catch(function () {}); } catch (e) {} }</script></body></html>

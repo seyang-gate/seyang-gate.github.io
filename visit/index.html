@@ -1,59 +1,242 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>세양물류 출입 등록</title>
-<meta name="theme-color" content="#1d5e2a">
-<meta name="robots" content="noindex">
-<link rel="icon" href="/favicon.png?v=1">
-<style>
-  html, body { margin: 0; height: 100%; background: #f4f5f2; overflow: hidden; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
-  #vs { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #f4f5f2; }
-  .top { background: #1d5e2a; color: #fff; padding: 20px 18px 16px; font-size: 19px; font-weight: 700; }
-  #keep { position: fixed; left: 12px; right: 12px; bottom: 96px; z-index: 9; background: #1d5e2a; color: #fff; border-radius: 14px; padding: 14px 16px; font-size: 16px; line-height: 1.5; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.25); display: none; }
-  .msg { margin: 30px 16px; background: #fff; border-radius: 14px; padding: 26px 18px; text-align: center; font-size: 15px; line-height: 1.6; border: 1px solid #e3e2dd; color: #333; }
-</style>
-</head>
-<body>
-<div id="wait"><div class="top">출입 등록</div><div class="msg" id="msg">불러오는 중...</div></div>
-<script>
-var GW = 'https://script.google.com/macros/s/AKfycbytOAh_jfFaGEj98X4Qb-ZSiFyppQhuOtnN6pMpDAfyclSmODz48FfbPmf0MiVrpDv9/exec';
-var KEY = 'sgt_visit_k';
-function getK() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-function putK(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-var h = (location.hash || '').match(/k=([A-Za-z0-9]+)/);
-if (h) { putK(h[1]); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-var k = h ? h[1] : getK();
-if (!k) {
-  document.getElementById('msg').innerHTML = '사무실·정문에 붙어 있는 QR을<br>휴대폰 카메라로 다시 찍어 주세요.';
-} else {
-  var f = document.createElement('iframe');
-  f.id = 'vs'; f.title = '출입 등록';
-  f.src = GW + '?v=visit&k=' + encodeURIComponent(k);
-  f.onload = function () { document.getElementById('wait').style.display = 'none'; };
-  document.body.appendChild(f);
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><title>세양물류 출입 등록</title><meta name="theme-color" content="#1d5e2a"><meta name="robots" content="noindex"><link rel="icon" href="/favicon.png?v=1"><script>
+(function () {
+  var API = ['https:', '', 'script.google.com', 'macros', 's', 'AKfycbytOAh_jfFaGEj98X4Qb-ZSiFyppQhuOtnN6pMpDAfyclSmODz48FfbPmf0MiVrpDv9', 'exec'].join('/');
+  function R(s, f) { this.s = s; this.f = f; }
+  R.prototype.withSuccessHandler = function (s) { return new R(s, this.f); };
+  R.prototype.withFailureHandler = function (f) { return new R(this.s, f); };
+  R.prototype.api = function (body) {
+    var s = this.s, f = this.f;
+    fetch(API, { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: String(body) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { if (String(t).charAt(0) !== '{') throw new Error('응답 형식'); if (s) s(t); })
+      .catch(function (e) { if (f) f(e); });
+  };
+  window.google = { script: { run: new R(null, null) } };
+})();
+</script><script>
+var GD = { on: false, armed: false, t: 0 };
+function sgtGuard(v) {
+  if (v === 'pass') { GD.on = true; if (!GD.armed) { GD.armed = true; try { history.pushState({ sgtKeep: 1 }, '', location.href); } catch (x) {} } }
+  else if (v === 'free') GD.on = false;
 }
-var guard = false, armed = false, keepT = 0;
-function keepNote() {
-  var n = document.getElementById('keep');
-  if (!n) { n = document.createElement('div'); n.id = 'keep'; n.innerHTML = '출입증 화면입니다.<br>상·하차가 끝나면 <b>[나갈 때 · 퇴장]</b>을 눌러 주세요.'; document.body.appendChild(n); }
-  n.style.display = 'block'; clearTimeout(keepT); keepT = setTimeout(function () { n.style.display = 'none'; }, 4000);
-}
-window.addEventListener('message', function (e) {
-  var d = e.data, host = '';
-  try { host = new URL(e.origin).hostname; } catch (x) { return; }
-  if (!d || !d.sdrVisit || !(/\.googleusercontent\.com$/.test(host) || host === 'script.google.com')) return;
-  if (d.sdrVisit === 'pass') {
-    guard = true;
-    if (!armed) { armed = true; try { history.pushState({ sdrKeep: 1 }, '', location.href); } catch (x) {} }
-  } else if (d.sdrVisit === 'free') guard = false;
-});
 window.addEventListener('popstate', function () {
-  if (!guard) { armed = false; return; }
-  try { history.pushState({ sdrKeep: 1 }, '', location.href); } catch (x) {}
-  keepNote();
+  if (!GD.on) { GD.armed = false; return; }
+  try { history.pushState({ sgtKeep: 1 }, '', location.href); } catch (x) {}
+  var n = document.getElementById('sgtkeep');
+  if (!n) { n = document.createElement('div'); n.id = 'sgtkeep'; n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:96px;z-index:99;background:#1d5e2a;color:#fff;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.5;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)'; n.innerHTML = '출입증 화면입니다.<br>상·하차가 끝나면 <b>[나갈 때 · 퇴장]</b>을 눌러 주세요.'; document.body.appendChild(n); }
+  n.style.display = 'block'; clearTimeout(GD.t); GD.t = setTimeout(function () { n.style.display = 'none'; }, 4000);
 });
-</script>
-</body>
-</html>
+</script><base target="_top">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#f4f5f2;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:#111;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;min-height:100vh;background:#f4f5f2;padding-bottom:96px}
+.vt{background:#1d5e2a;color:#fff;padding:20px 18px 16px}.vt b{font-size:19px;display:block;letter-spacing:-.3px}.vt span{font-size:13px;opacity:.88}
+.vt .co{display:flex;align-items:center;gap:8px;font-size:13px;opacity:.95;margin-bottom:8px}.vt .co img{width:26px;height:26px;border-radius:50%;background:#fff;object-fit:contain}
+.steps{display:flex;gap:4px;padding:10px 16px;background:#fff;border-bottom:1px solid #e3e2dd}.steps i{flex:1;height:4px;border-radius:2px;background:#ddd}.steps i.on{background:#1d5e2a}
+.w{padding:14px 16px}
+.f{margin-bottom:13px}.f label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}.f label small{font-weight:400;color:#888}
+input[type=text],input[type=tel]{width:100%;border:1px solid #cfcec8;border-radius:10px;padding:12px;font-size:16px;background:#fff;font-family:inherit;color:#111}
+input:focus{outline:2px solid #1d5e2a;border-color:#1d5e2a}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.pls{background:#fff;border:1px solid #e3e2dd;border-radius:12px;overflow:hidden;margin-bottom:10px}.prow{display:flex;align-items:center;gap:6px;padding:7px 8px 7px 13px;border-top:1px solid #efeee9;min-height:52px}.prow:first-child{border-top:0}.prow b{flex:1;font-size:15.5px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.pbt{flex:none;width:62px;border:1px solid #cfcec8;border-radius:9px;padding:9px 0;font-size:14.5px;background:#fff;color:#333;text-align:center;cursor:pointer;user-select:none;font-family:inherit}.pbt.on{background:#1d5e2a;color:#fff;border-color:#1d5e2a}.pbt.x{visibility:hidden}
+.pet{font-size:12.5px;color:#777;font-weight:700;margin:4px 0 6px}.chip{padding:9px 13px;border-radius:99px;border:1px solid #cfcec8;font-size:14.5px;background:#fff;cursor:pointer;user-select:none}.chip.on{background:#1d5e2a;color:#fff;border-color:#1d5e2a}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:13px;background:#fff;border:1px solid #e3e2dd;border-radius:10px;padding:11px;line-height:1.5;cursor:pointer}.agree input{width:22px;height:22px;flex:none;margin:0;accent-color:#1d5e2a}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e2dd;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.bar>div{max-width:488px;margin:0 auto;display:flex;gap:8px}
+.big{flex:1;background:#1d5e2a;color:#fff;border:0;border-radius:12px;padding:15px;font-size:16.5px;font-weight:700;font-family:inherit;cursor:pointer}.big:disabled{opacity:.55}
+.big.ln{background:#fff;color:#1d5e2a;border:2px solid #1d5e2a}.big.gy{flex:none;background:#eee;color:#333;padding:15px 18px}
+.rule{display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid #e3e2dd;border-radius:12px;padding:11px 12px;margin-bottom:8px;font-size:14px;line-height:1.45}.rule em{font-style:normal;font-size:22px;flex:none;width:28px;text-align:center}.rule b{display:block;font-size:15px}
+.sigw{position:relative}.sig{border:1px solid #aaa;border-radius:10px;width:100%;height:150px;background:#fff;touch-action:none;display:block}
+.clr{position:absolute;top:8px;right:8px;border:1px solid #ccc;background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;font-family:inherit}
+.hint{font-size:12.5px;color:#777;margin:7px 0 0;line-height:1.55}
+.pass{margin:16px;background:#fff;border-radius:18px;border:2px solid #1d5e2a;overflow:hidden;text-align:center}
+.pass .h{background:#1d5e2a;color:#fff;padding:12px;font-weight:700;font-size:15px}.pass.out{border-color:#999}.pass.out .h{background:#888}
+.pass .no{font-size:72px;font-weight:900;color:#1d5e2a;line-height:1;margin:18px 0 4px;letter-spacing:-2px}.pass.out .no{color:#888}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:7px 10px;font-size:14.5px;text-align:left;padding:12px 18px 18px}.kv b{color:#888;font-weight:500}
+.msg{margin:30px 16px;background:#fff;border-radius:14px;padding:26px 18px;text-align:center;font-size:15px;line-height:1.6;border:1px solid #e3e2dd}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#c0392b;color:#fff;padding:11px 16px;border-radius:10px;font-size:14px;max-width:90%;z-index:9;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.okq{background:#e6f3ea;color:#1d5e2a;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px}
+.link{background:none;border:0;color:#1d5e2a;text-decoration:underline;font-size:14px;font-family:inherit;padding:8px;cursor:pointer}
+.keep{word-break:keep-all;margin:4px 0 10px;background:#fff8e6;border:1px solid #f1d58f;color:#7a5200;border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.6;font-weight:600}
+</style></head><body><div class="wrap" id="app"><div class="vt"><b>출입 등록</b><span>불러오는 중...</span></div></div>
+<script>
+var CFG = null, ST = { step: 'form', f: {}, sig: null };
+var K = (function () { var h = (location.hash || '').match(/k=([A-Za-z0-9]+)/), k = ''; try { if (h) { localStorage.setItem('sgt_visit_k', h[1]); history.replaceState(null, '', location.pathname); } k = h ? h[1] : (localStorage.getItem('sgt_visit_k') || ''); } catch (e) { k = h ? h[1] : ''; } return k; })();
+function $(s) { return document.querySelector(s); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ls(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('vis_' + k) || 'null'); if (v === null) localStorage.removeItem('vis_' + k); else localStorage.setItem('vis_' + k, JSON.stringify(v)); } catch (e) { return null; } }
+function toast(t) { Array.prototype.forEach.call(document.querySelectorAll('.toast'), function (x) { x.remove(); }); var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
+function call(action, data) {
+  return new Promise(function (ok, no) {
+    if (!(window.google && google.script && google.script.run)) return no(new Error('이 페이지는 QR로 열어 주세요.'));
+    google.script.run.withSuccessHandler(function (raw) { var r; try { r = JSON.parse(raw); } catch (e) { return no(new Error('응답을 읽지 못했습니다.')); } if (r.ok) ok(r.data); else no(new Error(r.error || '오류가 났습니다.')); })
+      .withFailureHandler(function (e) { no(new Error('연결이 원활하지 않습니다. 다시 눌러 주세요.')); }).api(JSON.stringify({ action: action, data: data }));
+  });
+}
+function dev() { var d = ls('dev'); if (!d) { d = ''; for (var i = 0; i < 24; i++) d += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); ls('dev', d); } return d; }
+function today() { return CFG && CFG.today ? CFG.today : ''; }
+function head(title, sub, step) {
+  return '<div class="vt"><div class="co">' + (CFG && CFG.logo ? '<img src="' + esc(CFG.logo) + '" alt="">' : '') + esc(CFG ? CFG.company : '') + '</div><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' +
+    (step ? '<div class="steps">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= step ? 'on' : '') + '"></i>'; }).join('') + '</div>' : '');
+}
+function fmtPhone(v) { var d = String(v || '').replace(/\D/g, '').slice(0, 11); return d.length > 7 ? d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; }
+function shellSay(t) { try { sgtGuard(t); } catch (e) {} }
+var OT = { s: '', list: null, res: null };
+function tx(k, df) { var t = CFG && CFG.text && CFG.text[k]; return t ? String(t) : df; }
+function nl(s) { return esc(s).replace(/\n/g, '<br>'); }
+function drawOut() {
+  var a = $('#app'), cur = ls('cur'), H = tx('head', '나가실 때 · 퇴장');
+  document.title = (CFG.company || '') + ' 퇴장';
+  if (!CFG.on) { a.innerHTML = head(H, '') + '<div class="msg">' + nl(tx('off', '이 퇴장 QR은 더 이상 쓰지 않습니다.\n사무실에 말씀해 주세요.')) + '</div>'; return; }
+  var sc = CFG.cur && !CFG.cur.gone ? CFG.cur : null, ok = cur && cur.id && cur.sec && cur.date === today() && sc && !(sc.outAt && sc.outBy !== '자동');
+  if (!OT.s) OT.s = ok ? 'ask' : 'none';
+  if (OT.s === 'done') {
+    var x = OT.res || {};
+    topSay('free');
+    a.innerHTML = head(H, '') + '<div class="msg"><div style="font-size:54px;line-height:1;color:#1d5e2a">✓</div><b style="font-size:19px;display:block;margin:10px 0 6px">' + nl(tx('done', '퇴장 처리되었습니다')) + '</b>' +
+      (x.car ? '<div style="font-size:22px;font-weight:800;margin:4px 0">' + esc(x.car) + '</div>' : '') + '<div style="color:#777">' + (x.at ? esc(x.at) + ' 입장 → ' : '') + esc(x.outAt || '') + ' 퇴장</div>' +
+      '<p style="margin:12px 0 0">' + nl(tx('doneSub', '안전 운전하세요.')) + '</p><span style="color:#888;font-size:12.5px">이 화면은 닫으셔도 됩니다.</span></div>';
+    return;
+  }
+  if (OT.s === 'ask' && ok) {
+    var car = sc.car || cur.car || '', at = sc.at || cur.at || '', pur = sc.purpose || cur.purpose || '';
+    a.innerHTML = head(H, '') + '<div class="msg"><b style="font-size:18px;display:block;margin-bottom:12px">' + nl(tx('ask', '이 차량으로 나가시나요?')) + '</b><div style="font-size:30px;font-weight:900;color:#1d5e2a;letter-spacing:.5px">' + esc(car) + '</div><div style="color:#777;margin-top:8px">입장 ' + esc(at) + (pur ? ' · ' + esc(pur) : '') + '</div></div>' +
+      '<div class="w" style="text-align:center"><button class="link" id="oth">' + esc(tx('other', '다른 차량이에요')) + '</button></div>' +
+      '<div class="bar"><div><button class="big" id="go">' + esc(tx('btn', '퇴장하기')) + '</button></div></div>';
+    $('#go').onclick = function () { var b = this; b.disabled = true; b.textContent = '처리 중...'; call('visitOutDo', { k: K, id: cur.id, sec: cur.sec }).then(function (r) { ls('cur', null); ls('done', { t: Date.now(), at: r.outAt }); OT.s = 'done'; OT.res = r; drawOut(); window.scrollTo(0, 0); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = tx('btn', '퇴장하기'); }); };
+    $('#oth').onclick = function () { OT.s = 'find'; drawOut(); };
+    return;
+  }
+  if (OT.s === 'none') {
+    a.innerHTML = head(H, '') + '<div class="msg"><div style="font-size:40px;line-height:1">⚠️</div><b style="font-size:18px;display:block;margin:10px 0 8px">' + nl(tx('none', '오늘 입장 기록이 없습니다')) + '</b>' + nl(tx('noneSub', '이 QR은 나갈 때만 씁니다.\n들어오실 때는 사무실 태블릿 QR로 먼저 등록해 주세요.')) + '</div>' +
+      '<div class="w" style="text-align:center"><button class="link" id="fd">' + esc(tx('findBtn', '차량번호로 찾기')) + '</button></div>';
+    $('#fd').onclick = function () { OT.s = 'find'; drawOut(); };
+    return;
+  }
+  var L = OT.list;
+  a.innerHTML = head(H, '') + '<div class="w"><div class="f"><label style="font-size:17px;text-align:center">' + nl(tx('find', '차량번호 뒤 4자리')) + '</label><input type="tel" id="d4" inputmode="numeric" maxlength="4" autocomplete="off" value="' + esc(OT.d4 || '') + '" style="text-align:center;font-size:30px;letter-spacing:10px;font-weight:800"><p class="hint" style="text-align:center">' + nl(tx('findSub', '지금 안에 있는 차량 중에서 찾습니다')) + '</p></div>' +
+    (L ? (L.length ? '<div class="pls">' + L.map(function (r, i) { return '<div class="prow"><b style="flex:1;font-size:17px">' + esc(r.car) + '<br><span style="font-size:12.5px;color:#777;font-weight:400">입장 ' + esc(r.at) + (r.company ? ' · ' + esc(r.company) : '') + '</span></b><button class="pbt on" data-i="' + i + '" style="width:auto;padding:9px 14px">' + esc(tx('btn', '퇴장하기')) + '</button></div>'; }).join('') + '</div>' : '<div class="keep">' + nl(tx('noMatch', '맞는 차량이 없습니다.\n사무실에 말씀해 주세요.')) + '</div>') : '') + '</div>' +
+    '<div class="bar"><div><button class="big" id="srch">찾기</button></div></div>';
+  var inp = $('#d4'); inp.oninput = function () { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); OT.d4 = inp.value; };
+  $('#srch').onclick = function () { var v = inp.value; if (v.length !== 4) return toast('뒤 4자리를 넣어 주세요.'); var b = this; b.disabled = true; call('visitOutFind', { k: K, d4: v, dev: dev() }).then(function (r) { OT.list = r.list || []; OT.d4 = v; drawOut(); }).catch(function (e) { toast(e.message); b.disabled = false; }); };
+  Array.prototype.forEach.call(document.querySelectorAll('.prow .pbt'), function (b) { b.onclick = function () { var r = L[Number(b.getAttribute('data-i'))]; b.disabled = true; b.textContent = '처리 중...'; call('visitOutDo', { k: K, id: r.id, d4: OT.d4 }).then(function (x) { if (cur && cur.id === r.id) ls('cur', null); OT.s = 'done'; OT.res = x; drawOut(); window.scrollTo(0, 0); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = tx('btn', '퇴장하기'); }); }; });
+}
+function draw() {
+  var a = $('#app'), cur = ls('cur');
+  if (!CFG) return;
+  if (CFG.mode === 'out') return drawOut();
+  shellSay(cur && cur.date === today() && !cur.outAt && ST.step !== 'done' ? 'pass' : 'off');
+  if (!CFG.on) { a.innerHTML = head('출입 등록', '') + '<div class="msg">' + (CFG.bad ? '이 QR은 더 이상 쓰지 않습니다.<br>사무실에 붙어 있는 새 QR을 찍어 주세요.' : '지금은 출입 등록을 받지 않습니다.<br>사무실에 문의해 주세요.') + '</div>'; return; }
+  var done = ls('done');
+  if (ST.step === 'done' || (ST.step === 'form' && !cur && !ST.again && done && Date.now() - done.t < 15 * 60000)) return drawDone(done);
+  if (ST.step === 'pass' || (ST.step === 'form' && cur && cur.date === today() && !cur.outAt && !ST.again)) return drawPass(cur);
+  if (CFG.exp) return drawExp();
+  if (ST.step === 'rules') return drawRules();
+  drawForm();
+}
+function drawExp() {
+  $('#app').innerHTML = head('출입 등록', '', 0) + '<div class="msg"><div style="font-size:46px;line-height:1">⏱</div><b style="font-size:18px;display:block;margin:12px 0 8px">QR 유효 시간이 지났습니다</b>사무실 태블릿 화면의 QR을<br>휴대폰 카메라로 다시 찍어 주세요.<br><span style="color:#888;font-size:13px">QR은 몇 분마다 바뀌어서, 예전에 찍은 주소나<br>사진으로 찍어 둔 QR로는 등록할 수 없습니다.</span></div>';
+}
+function purpHtml(sel) {
+  var rows = [], by = {}, etc = [];
+  CFG.purposes.forEach(function (x) {
+    var m = String(x).match(/^(.+?)\s*(입고|출고)$/);
+    if (!m) { etc.push(x); return; }
+    var k = m[1].trim(); if (!by[k]) { by[k] = {}; rows.push(k); } by[k][m[2]] = x;
+  });
+  var bt = function (x, t) { return x ? '<span class="pbt' + (x === sel ? ' on' : '') + '" data-p="' + esc(x) + '">' + t + '</span>' : '<span class="pbt x">' + t + '</span>'; };
+  return (rows.length ? '<div class="pls">' + rows.map(function (k) { return '<div class="prow"><b>' + esc(k) + '</b>' + bt(by[k]['입고'], '입고') + bt(by[k]['출고'], '출고') + '</div>'; }).join('') + '</div>' : '') +
+    (etc.length ? (rows.length ? '<div class="pet">기타</div>' : '') + '<div class="chips">' + etc.map(function (x) { return '<span class="chip' + (x === sel ? ' on' : '') + '" data-p="' + esc(x) + '">' + esc(x) + '</span>'; }).join('') + '</div>' : '');
+}
+function drawForm() {
+  topSay('free');
+  var p = ST.f.name ? ST.f : (ls('prof') || {}), f = ST.f = { name: p.name || '', phone: p.phone || '', company: p.company || '', car: p.car || '', purpose: ST.f.purpose || '', ref: ST.f.ref || '', agree: ST.f.agree !== undefined ? ST.f.agree : !!p.name };
+  $('#app').innerHTML = head('출입 등록', p.name ? p.name + ' 님, 다시 오셨네요. 내용을 확인해 주세요.' : '로그인 없이 1분이면 끝납니다', 1) +
+    '<div class="w">' + (CFG.until ? '<div class="okq">✓ 사무실 QR 확인됨 · ' + esc(CFG.until) + '까지 등록해 주세요</div>' : '') +
+    '<div class="f"><label>이름 *</label><input type="text" id="fName" value="' + esc(f.name) + '" autocomplete="name" maxlength="30"></div>' +
+    '<div class="f"><label>휴대폰 *</label><input type="tel" id="fPhone" value="' + esc(fmtPhone(f.phone)) + '" inputmode="numeric" placeholder="010-0000-0000" maxlength="13"></div>' +
+    '<div class="f"><label>회사 *</label><input type="text" id="fCo" value="' + esc(f.company) + '" maxlength="40" placeholder="예: 한진로지스 · 개인화물"></div>' +
+    '<div class="f"><label>차량번호 *</label><input type="text" id="fCar" value="' + esc(f.car) + '" maxlength="20" placeholder="예: 부산 82사 4417"></div>' +
+    '<div class="f"><label>방문 목적 *</label>' + purpHtml(f.purpose) + '</div>' +
+    '<div class="f"><label>컨테이너·오더번호 <small>(선택)</small></label><input type="text" id="fRef" value="' + esc(f.ref) + '" maxlength="60"></div>' +
+    '<label class="agree"><input type="checkbox" id="fAg"' + (f.agree ? ' checked' : '') + '><span>개인정보(이름·휴대폰·차량번호) 수집에 동의합니다. 출입 관리 목적으로만 쓰고 1년 뒤 자동 삭제합니다.</span></label>' +
+    '</div><div class="bar"><div><button class="big" id="go">다음 → 안전수칙</button></div></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-p]'), function (c) { c.onclick = function () { f.purpose = c.getAttribute('data-p'); Array.prototype.forEach.call(document.querySelectorAll('[data-p]'), function (x) { x.classList.toggle('on', x === c); }); }; });
+  $('#fPhone').oninput = function (e) { var v = fmtPhone(e.target.value); if (v !== e.target.value) e.target.value = v; };
+  $('#go').onclick = function () {
+    f.name = $('#fName').value.trim(); f.phone = $('#fPhone').value.replace(/\D/g, ''); f.company = $('#fCo').value.trim(); f.car = $('#fCar').value.trim(); f.ref = $('#fRef').value.trim(); f.agree = $('#fAg').checked;
+    if (f.name.length < 2) return toast('이름을 입력해 주세요.');
+    if (f.phone.length < 10) return toast('휴대폰 번호를 확인해 주세요.');
+    if (!f.company) return toast('회사를 입력해 주세요. (개인이면 "개인")');
+    if (f.car.replace(/\s/g, '').length < 4 || !/\d/.test(f.car)) return toast('차량번호를 입력해 주세요. (예: 부산 82사 4417)');
+    if (!f.purpose) return toast('방문 목적을 골라 주세요.');
+    if (!f.agree) return toast('개인정보 수집에 동의해야 등록할 수 있습니다.');
+    ST.step = 'rules'; draw(); window.scrollTo(0, 0);
+  };
+}
+function sigPad(cv) {
+  var c = cv.getContext('2d'), down = false; ST.sig = false;
+  var fit = function () { var r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * 2); cv.height = Math.round(r.height * 2); c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#111'; };
+  fit();
+  var pt = function (e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', function (e) { down = true; ST.sig = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} var p = pt(e); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + .1, p[1] + .1); c.stroke(); e.preventDefault(); });
+  cv.addEventListener('pointermove', function (e) { if (!down) return; var p = pt(e); c.lineTo(p[0], p[1]); c.stroke(); e.preventDefault(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { cv.addEventListener(n, function () { down = false; }); });
+  return { clear: function () { c.clearRect(0, 0, cv.width, cv.height); ST.sig = false; }, data: function () {
+    if (!ST.sig) return '';
+    var o = document.createElement('canvas'); o.width = 360; o.height = Math.round(360 * cv.height / cv.width);
+    o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/png');
+  } };
+}
+function drawRules() {
+  $('#app').innerHTML = head('사내 안전수칙', '읽고 아래에 서명해 주세요', 2) + '<div class="w">' +
+    CFG.rules.map(function (r) { return '<div class="rule"><em>' + esc(r[0] || '✔') + '</em><div><b>' + esc(r[1]) + '</b>' + esc(r[2] || '') + '</div></div>'; }).join('') +
+    '<div class="f" style="margin-top:12px"><label>서명 * <small>이름을 정자로 써 주세요</small></label><div class="sigw"><canvas class="sig" id="sg"></canvas><button type="button" class="clr" id="clr">↺ 다시 쓰기</button></div></div>' +
+    '<p class="hint">' + esc(ST.f.name) + ' · ' + esc(ST.f.company) + (ST.f.car ? ' · ' + esc(ST.f.car) : '') + ' · ' + esc(ST.f.purpose) + '</p>' +
+    '</div><div class="bar"><div><button class="big gy" id="back">◀</button><button class="big" id="go">위 수칙을 지키겠습니다 · 등록</button></div></div>';
+  var pad = sigPad($('#sg'));
+  $('#clr').onclick = function () { pad.clear(); };
+  $('#back').onclick = function () { ST.step = 'form'; ST.again = true; draw(); };
+  $('#go').onclick = function () {
+    var sig = pad.data(); if (!sig) return toast('서명을 해 주세요.');
+    var b = $('#go'); b.disabled = true; b.textContent = '등록하는 중...';
+    var f = ST.f;
+    call('visitSubmit', { k: K, dev: dev(), fresh: ST.fresh === true, name: f.name, phone: f.phone, company: f.company, car: f.car, purpose: f.purpose, ref: f.ref, agree: true, sig: sig }).then(function (r) {
+      ls('prof', { name: f.name, phone: f.phone, company: f.company, car: f.car });
+      ls('done', null); ls('cur', r); ST.step = 'pass'; ST.again = false; ST.fresh = false; ST.f = {}; draw(); window.scrollTo(0, 0);
+      if (r.again) toast('오늘 이미 등록한 출입증을 다시 불러왔습니다.');
+    }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '위 수칙을 지키겠습니다 · 등록'; });
+  };
+}
+function topSay(v) { try { sgtGuard(v); } catch (e) {} }
+function drawDone(d) {
+  topSay('free');
+  $('#app').innerHTML = head('퇴장 완료', '안전하게 가세요. 감사합니다.', 0) +
+    '<div class="msg"><div style="font-size:54px;line-height:1;color:#1d5e2a">✓</div><b style="font-size:18px;display:block;margin:10px 0 6px">퇴장 처리되었습니다</b>' + (d && d.at ? esc(d.at) + ' 퇴장<br>' : '') + '이 화면은 닫으셔도 됩니다.<br><span style="color:#888;font-size:13px">다음에 오시면 사무실 QR을 다시 찍어 주세요.</span></div>' +
+    '<div class="w" style="text-align:center"><button class="link" id="again">다시 방문해서 새로 등록하기</button></div>';
+  $('#again').onclick = function () { ls('done', null); ST.step = 'form'; ST.again = true; ST.fresh = true; ST.f = {}; draw(); window.scrollTo(0, 0); };
+}
+function drawPass(r) {
+  if (!r || r.outAt || r.date !== today()) { ls('cur', null); ST.step = 'form'; return drawForm(); }
+  var out = !!r.outAt, old = r.date !== today();
+  $('#app').innerHTML = head(out ? '퇴장 완료' : old ? '지난 출입 기록' : '등록되었습니다 ✓', out ? '안전하게 가세요. 감사합니다.' : old ? '오늘 방문하셨으면 새로 등록해 주세요.' : '이 화면을 사무실에 보여 주세요', out || old ? 0 : 3) +
+    '<div class="pass' + (out || old ? ' out' : '') + '"><div class="h">' + (old ? esc(r.date) + ' 출입번호' : '오늘 출입번호') + '</div><div class="no">' + String(r.no).padStart(2, '0') + '</div><div style="font-size:14px;color:#777">' + esc(r.date) + ' ' + esc(r.at) + ' 입장' + (out ? ' · ' + esc(r.outAt) + ' 퇴장' : '') + '</div>' +
+    '<div class="kv"><b>이름</b><span>' + esc(r.name) + ' · ' + esc(r.company) + '</span>' + (r.car ? '<b>차량</b><span>' + esc(r.car) + '</span>' : '') + '<b>목적</b><span>' + esc(r.purpose) + (r.ref ? ' · ' + esc(r.ref) : '') + '</span><b>안전수칙</b><span style="color:#1f6f3a;font-weight:700">확인·서명 완료</span></div></div>' +
+    '<div class="w" style="padding-top:0;text-align:center">' + (CFG.phone ? '<p class="hint">사무실 ' + esc(CFG.phone) + '</p>' : '') +
+    (!out && !old ? '<div class="keep">화면이 사라지면 사무실 태블릿 QR을 다시 찍어 주세요.<br>같은 이름·휴대폰으로 등록하면 이 출입증이 다시 나옵니다.</div><p class="hint">이 휴대폰에 기억해 두어서 다음에 오면 이름·회사·차량이 자동으로 채워집니다.</p>' : '') + '<button class="link" id="again">다른 방문으로 새로 등록하기</button></div>' +
+    (!out && !old ? '<div class="bar"><div><button class="big ln" id="exit">나갈 때 · 퇴장</button></div></div>' : '<div class="bar"><div><button class="big" id="new">새로 등록하기</button></div></div>');
+  topSay(!out && !old ? 'pass' : 'free');
+  var ag = function () { ST.step = 'form'; ST.again = true; ST.fresh = true; ST.f = {}; draw(); window.scrollTo(0, 0); };
+  $('#again').onclick = ag; if ($('#new')) $('#new').onclick = ag;
+  if ($('#exit')) $('#exit').onclick = function () {
+    var b = $('#exit');
+    if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = '한 번 더 누르면 퇴장합니다'; setTimeout(function () { if (b.isConnected) { b.removeAttribute('data-sure'); b.textContent = '나갈 때 · 퇴장'; } }, 4000); return; }
+    b.disabled = true; b.textContent = '처리 중...';
+    call('visitExit', { id: r.id, sec: r.sec }).then(function (x) { ls('cur', null); ls('done', { t: Date.now(), at: x.outAt }); ST.step = 'done'; ST.again = false; draw(); window.scrollTo(0, 0); }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = '나갈 때 · 퇴장'; });
+  };
+}
+var C0 = ls('cur');
+call('visitInfo', { k: K, cid: C0 && C0.id || '', csec: C0 && C0.sec || '', dev: dev(), p: (function (p) { return p ? { name: p.name || '', company: p.company || '', car: p.car || '' } : null; })(ls('prof')) }).then(function (c) { CFG = c; if (c.url) ls('url', c.url);
+  if (C0 && (C0.date !== c.today || (c.cur && (c.cur.gone || c.cur.outAt)))) { ls('cur', null); if (c.cur && c.cur.outAt && C0.date === c.today) ls('done', { t: Date.now(), at: c.cur.outAt }); } if (c.company) document.title = c.company + (c.mode === 'out' ? ' 퇴장' : ' 출입 등록'); draw(); })
+  .catch(function (e) { $('#app').innerHTML = '<div class="vt"><b>출입 등록</b></div><div class="msg">' + esc(e.message) + '<br><br><button class="big" onclick="location.reload()">다시 시도</button></div>'; });
+</script></body></html>
