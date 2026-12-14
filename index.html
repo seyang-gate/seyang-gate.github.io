@@ -1834,9 +1834,56 @@ ACT.vsBoardFs = async d => {
 };
 const VS_THEMES = [['navy', '남색', '#0F1726', '#0F1726'], ['white', '흰색', '#FFFFFF', '#C9D1DC'], ['gray', '연회색', '#E9EDF2', '#C9D1DC'], ['green', '진초록', '#0D2416', '#0D2416'], ['black', '검정', '#000000', '#000000']];
 ACT.vsBoardTheme = async d => { const s = st(S.tab); try { s.data.cfg = vsCfgPut(s, await gs('visitCfgSave', { boardTheme: d.t })); toast('현황판 배경 색을 바꿨습니다.'); redraw(); } catch (e) { toast(e.message, true); } };
-const vsVoiceBox = c => { const v = c.voice || { in: true, out: true }; return `<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap"><span style="font-weight:700;font-size:13px">안내 방송</span><button class="btn sm vsth ${v.in ? 'on' : ''}" data-act="vsVoice" data-k="in">입차 방송 ${v.in ? '켬' : '끔'}</button><button class="btn sm vsth ${v.out ? 'on' : ''}" data-act="vsVoice" data-k="out">퇴장 방송 ${v.out ? '켬' : '끔'}</button><button class="btn sm" data-act="vsVoiceTry">🔊 들어 보기</button><span class="muted" style="font-size:12px">「부산90바8802 차량, 입차하였습니다」 · 현장 TV에서 화면을 한 번 눌러야 소리가 납니다</span></div>`; };
-ACT.vsVoice = async d => { const s = st(S.tab), c = s.data.cfg || {}, v = Object.assign({ in: true, out: true }, c.voice || {}); v[d.k] = !v[d.k]; try { s.data.cfg = vsCfgPut(s, await gs('visitCfgSave', { voice: v })); toast((d.k === 'in' ? '입차' : '퇴장') + ' 방송을 ' + (v[d.k] ? '켰습니다.' : '껐습니다.') + ' 현장 화면에 10~15초 안에 적용됩니다.'); redraw(); } catch (e) { toast(e.message, true); } };
-ACT.vsVoiceTry = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('부산 구공 바 팔팔공이 차량, 입차하였습니다.'); u.lang = 'ko-KR'; const k = speechSynthesis.getVoices().filter(x => /^ko/i.test(x.lang)); if (k.length) u.voice = k.find(x => /google/i.test(x.name)) || k[0]; speechSynthesis.speak(u); } catch (e) { toast('이 브라우저는 읽어 주기를 지원하지 않습니다.', true); } };
+const VS_VSTY = [['basic', '기본', 1, 1], ['calm', '차분하게', 0.9, 0.92], ['bright', '밝게', 1.05, 1.3], ['deep', '낮고 굵게', 0.95, 0.6], ['slow', '천천히 또렷하게', 0.8, 1]];
+const vsVoiceCfg = c => Object.assign({ in: true, out: true, name: '', style: 'basic' }, c.voice || {});
+const vsVoiceBox = c => {
+  const v = vsVoiceCfg(c), L = (c.voices && c.voices.names) || [], at = c.voices && c.voices.at ? new Date(Number(c.voices.at)) : null;
+  const atTxt = at ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
+  const names = v.name && L.indexOf(v.name) < 0 ? L.concat([v.name]) : L;
+  const lab = 'font-weight:700;font-size:13px;min-width:64px';
+  return `<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap"><span style="font-weight:700;font-size:13px">안내 방송</span><button class="btn sm vsth ${v.in ? 'on' : ''}" data-act="vsVoice" data-k="in">입차 방송 ${v.in ? '켬' : '끔'}</button><button class="btn sm vsth ${v.out ? 'on' : ''}" data-act="vsVoice" data-k="out">퇴장 방송 ${v.out ? '켬' : '끔'}</button></div>
+  <div style="margin-top:10px;padding:12px 14px;border:1px solid var(--line, #dfe3ea);border-radius:12px;background:#fafbfd">
+    <div class="row" style="align-items:center;flex-wrap:wrap;gap:6px"><span style="${lab}">목소리</span>
+      <button class="btn sm vsth ${v.name ? '' : 'on'}" data-act="vsVoiceName" data-i="-1">자동</button>
+      ${names.map((n, i) => `<button class="btn sm vsth ${v.name === n ? 'on' : ''}" data-act="vsVoiceName" data-i="${i}">${esc(n)}${L.indexOf(n) < 0 ? ' (TV에 없음)' : ''}</button>`).join('')}
+      <span class="muted" style="font-size:12px">${L.length ? `현장 TV에 들어 있는 목소리 · TV가 ${esc(atTxt)}에 알려 줌` : '현장 TV가 아직 목소리 목록을 알려 주지 않았습니다. TV 현황판을 켜 두면 1분 안에 나타납니다.'}</span></div>
+    <div class="row" style="align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px"><span style="${lab}">느낌</span>
+      ${VS_VSTY.map(x => `<button class="btn sm vsth ${v.style === x[0] ? 'on' : ''}" data-act="vsVoiceStyle" data-s="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="row" style="align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px"><span style="${lab}">들어 보기</span>
+      <button class="btn sm" data-act="vsVoiceTry">🔊 이 기기에서</button><button class="btn sm primary" data-act="vsVoiceTv">📺 현장 TV에서 시험 방송</button></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">이 기기 소리는 TV와 다를 수 있어요. 「현장 TV에서」를 누르면 10~15초 안에 TV가 「시험 방송입니다. 부산 구공 바 팔팔공이 차량, 입차하였습니다.」를 읽어요. TV에서 화면을 한 번 눌러 안내 방송이 켜져 있어야 소리가 납니다.</p>
+  </div>`;
+};
+async function vsVoiceSave(patch, msg) {
+  const s = st(S.tab), c = s.data.cfg || {}, v = Object.assign(vsVoiceCfg(c), patch);
+  try { s.data.cfg = vsCfgPut(s, await gs('visitCfgSave', { voice: v })); toast(msg + ' 현장 화면에 10~15초 안에 적용됩니다.'); redraw(); } catch (e) { toast(e.message, true); }
+}
+ACT.vsVoice = d => { const v = vsVoiceCfg(st(S.tab).data.cfg || {}), on = !v[d.k]; return vsVoiceSave({ [d.k]: on }, (d.k === 'in' ? '입차' : '퇴장') + ' 방송을 ' + (on ? '켰습니다.' : '껐습니다.')); };
+ACT.vsVoiceName = d => {
+  const c = st(S.tab).data.cfg || {}, v = vsVoiceCfg(c), L = ((c.voices && c.voices.names) || []).slice(), i = Number(d.i);
+  if (v.name && L.indexOf(v.name) < 0) L.push(v.name);
+  const n = i >= 0 ? (L[i] || '') : '';
+  return vsVoiceSave({ name: n }, n ? '목소리를 「' + n + '」(으)로 바꿨습니다.' : '목소리를 자동으로 바꿨습니다.');
+};
+ACT.vsVoiceStyle = d => { const x = VS_VSTY.find(y => y[0] === d.s); if (x) return vsVoiceSave({ style: x[0] }, '느낌을 「' + x[1] + '」(으)로 바꿨습니다.'); };
+ACT.vsVoiceTry = () => {
+  try {
+    speechSynthesis.cancel();
+    const v = vsVoiceCfg(st(S.tab).data.cfg || {}), x = VS_VSTY.find(y => y[0] === v.style) || VS_VSTY[0];
+    const u = new SpeechSynthesisUtterance('부산 구공 바 팔팔공이 차량, 입차하였습니다.'); u.lang = 'ko-KR'; u.rate = x[2]; u.pitch = x[3];
+    const k = speechSynthesis.getVoices().filter(y => /^ko/i.test(y.lang)); const pick = (v.name && k.find(y => y.name === v.name)) || k.find(y => /google/i.test(y.name)) || k[0];
+    if (pick) u.voice = pick;
+    speechSynthesis.speak(u);
+    if (v.name && !k.some(y => y.name === v.name)) toast('이 기기에는 「' + v.name + '」 목소리가 없어 기본 목소리로 들려 드립니다.');
+  } catch (e) { toast('이 브라우저는 읽어 주기를 지원하지 않습니다.', true); }
+};
+ACT.vsVoiceTv = async () => {
+  try {
+    const r = await gs('visitVoiceTest', {});
+    if (r.seen < 0 || r.seen > 120) toast('신호를 보냈습니다. 다만 현장 TV 현황판이 최근 ' + (r.seen < 0 ? '켜진 기록이 없습니다.' : Math.round(r.seen / 60) + '분 동안 연결되지 않았습니다.') + ' TV를 확인해 주세요.', true);
+    else toast('10~15초 안에 현장 TV에서 시험 방송이 나옵니다.');
+  } catch (e) { toast(e.message, true); }
+};
 ACT.vsBoardOpen = () => { const c = (st(S.tab).data || {}).cfg; if (c && c.board) window.open(c.board, '_blank'); };
 ACT.vsBoardCopy = async () => { const c = (st(S.tab).data || {}).cfg; try { await navigator.clipboard.writeText(c.board); toast('현황판 주소를 복사했습니다. 태블릿 크롬 주소창에 붙여 넣고, 메뉴(⋮) → 홈 화면에 추가를 누르세요.'); } catch (e) { toast('복사하지 못했습니다. 주소를 길게 눌러 복사해 주세요.', true); } };
 ACT.vsTry = () => { const c = (st(S.tab).data || {}).cfg; if (c && c.url) window.open(c.url, '_blank'); };

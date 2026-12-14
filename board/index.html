@@ -231,12 +231,26 @@ function fitGrid() {
     if (g.scrollHeight > g.clientHeight + 2 && n > 0) { cs[n].style.display = 'none'; d.textContent = '뒤에 온 차 ' + (hid + 1) + '대는 화면이 좁아 숨김 (지금 사내 숫자에는 포함)'; }
   }
 }
-var VP = null, VDAY = '', VQ = [], VBUSY = false, VON = false, VAC = null, VVO = null;
+var VP = null, VDAY = '', VQ = [], VBUSY = false, VON = false, VAC = null, VVO = null, VNM = '', VREP = '', VTL = null;
+var VSTY = { basic: [1, 1, '기본'], calm: [0.9, 0.92, '차분하게'], bright: [1.05, 1.3, '밝게'], deep: [0.95, 0.6, '낮고 굵게'], slow: [0.8, 1, '천천히 또렷하게'] };
+function vCfg() { return (D && D.voice) || {}; }
+function vSty() { return VSTY[vCfg().style] || VSTY.basic; }
 var VDIG = { '0': '공', '1': '일', '2': '이', '3': '삼', '4': '사', '5': '오', '6': '육', '7': '칠', '8': '팔', '9': '구' };
 function vPlate(s) { return String(s || '').replace(/\s/g, '').replace(/(\d+)/g, function (m) { return ' ' + m.split('').map(function (c) { return VDIG[c]; }).join('') + ' '; }).replace(/\s+/g, ' ').trim(); }
 function vCan() { return 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'; }
 function vWant() { var v = (D && D.voice) || { in: true, out: true }; return !!(D && D.on && D.qr === undefined && (v.in || v.out) && vCan()); }
-function vVoice() { try { var a = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); }); VVO = a.filter(function (x) { return /google/i.test(x.name); })[0] || a[0] || null; } catch (e) { VVO = null; } }
+function vVoice() { try { var a = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); }), want = vCfg().name || ''; VVO = (want && a.filter(function (x) { return x.name === want; })[0]) || a.filter(function (x) { return /google/i.test(x.name); })[0] || a[0] || null; VNM = want; } catch (e) { VVO = null; } }
+function vRep(o) { try { if (!vCan()) return o; var a = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); }).map(function (x) { return x.name; }).slice(0, 30), j = a.join('|'); if (a.length && j !== VREP) { o.vl = a; VREP = j; } } catch (e) {} return o; }
+function vBadge(t) { var b = document.getElementById('vtbadge'); if (!b) { b = document.createElement('div'); b.id = 'vtbadge'; b.style.cssText = 'position:fixed;left:50%;bottom:17vh;transform:translateX(-50%);z-index:60;background:rgba(242,169,0,.96);color:#1b1b1b;padding:1.4vh 2.6vw;border-radius:999px;font-size:clamp(16px,2.6vh,26px);font-weight:800;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:90vw;text-align:center'; document.body.appendChild(b); } b.textContent = t; b.style.display = 'block'; clearTimeout(b._t); b._t = setTimeout(function () { b.style.display = 'none'; }, 9000); }
+function vTest() {
+  var t = D && D.vtest ? String(D.vtest) : '';
+  if (VTL === null) { VTL = t; return; }
+  if (!t || t === VTL) return; VTL = t;
+  if (!VVO || VNM !== (vCfg().name || '')) vVoice();
+  if (!VON) { vBadge('🔇 시험 방송 신호를 받았습니다 · 화면을 한 번 눌러 안내 방송을 켜 주세요'); return; }
+  vBadge('🔊 시험 방송 · 목소리: ' + (VVO ? VVO.name : '기기 기본') + ' · 느낌: ' + vSty()[2]);
+  vSay('시험 방송입니다. 부산 구공 바 팔팔공이 차량, 입차하였습니다.');
+}
 function vChime() {
   try {
     VAC = VAC || new (window.AudioContext || window.webkitAudioContext)(); if (VAC.state === 'suspended') VAC.resume();
@@ -251,8 +265,8 @@ function vNext() {
   vChime();
   setTimeout(function () {
     try {
-      if (!VVO) vVoice();
-      var u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; if (VVO) u.voice = VVO; u.rate = 1; u.onend = fin; u.onerror = fin;
+      if (!VVO || VNM !== (vCfg().name || '')) vVoice();
+      var st = vSty(), u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; if (VVO) u.voice = VVO; u.rate = st[0]; u.pitch = st[1]; u.onend = fin; u.onerror = fin;
       speechSynthesis.speak(u);
     } catch (e) { fin(); }
     setTimeout(fin, 2500 + txt.length * 220);
@@ -283,13 +297,13 @@ function voiceCheck() {
   vBtn();
 }
 document.addEventListener('click', function () { if (vWant()) vUnlock(); });
-try { speechSynthesis.onvoiceschanged = vVoice; } catch (e) {}
+try { speechSynthesis.onvoiceschanged = function () { VVO = null; vVoice(); }; } catch (e) {}
 function load() {
   clearTimeout(timer);
   if (document.hidden) return;
-  call('boardData', { k: K }).then(function (d) {
+  call('boardData', vRep({ k: K })).then(function (d) {
     fails = 0; D = d; if (d && d.now) OFF = secOf(d.now) - (function () { var x = new Date(); return x.getHours() * 3600 + x.getMinutes() * 60 + x.getSeconds(); })();
-    lastOk = d && d.now ? String(d.now).slice(0, 5) : ''; $('#off').style.display = 'none'; draw(); voiceCheck();
+    lastOk = d && d.now ? String(d.now).slice(0, 5) : ''; $('#off').style.display = 'none'; draw(); voiceCheck(); vTest();
     timer = setTimeout(load, 12000);
   }).catch(function () {
     fails++; var o = $('#off'); o.textContent = '연결 끊김' + (lastOk ? ' · 마지막 갱신 ' + lastOk : '') + ' · 다시 연결 중'; o.style.display = 'block';
