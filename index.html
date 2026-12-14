@@ -1629,7 +1629,29 @@ async function vsPrefetch(rows) {
   for (const id of ids) { if (!SITE()) return; try { await vsDet(id); } catch (e) { return; } }
 }
 function vsPastTxt(r) { return r.past && r.past.length ? `최근 90일 ${r.past.length}회 · ${esc(r.past.slice(0, 5).map(x => x.slice(5, 10).replace('-', '/')).join(', '))}` : '처음 방문'; }
-function vsSigHtml(r) { return r.sig ? `<img src="${esc(r.sig)}" alt="서명">` : '<span class="muted">서명 없음</span>'; }
+/* 서명: 예전 그림(data:image)은 그대로, 새 방식(S1: 펜이 지나간 점)은 그 자리에서 다시 그려 그림으로 만든다 */
+const SIGB = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const SIG_IMG = {};
+function sigSrc(sig) {
+  sig = String(sig || '');
+  if (sig.indexOf('S1:') !== 0) return sig;
+  if (SIG_IMG[sig]) return SIG_IMG[sig];
+  try {
+    const m = /^S1:(\d+),(\d+):(.*)$/.exec(sig); if (!m) return '';
+    const H = Number(m[1]), Z = 2, cv = document.createElement('canvas');
+    cv.width = 360 * Z; cv.height = H * Z;
+    const c = cv.getContext('2d'); c.lineWidth = Number(m[2]) / 10 * Z; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#111';
+    m[3].split('.').forEach(s => {
+      const v = []; let i = 0, bad = false;
+      while (i < s.length && !bad) { let z = 0, sh = 0, ch; do { ch = SIGB.indexOf(s.charAt(i++)); if (ch < 0) { bad = true; break; } z += (ch & 31) * Math.pow(2, sh); sh += 5; } while (ch & 32); if (!bad) v.push(z % 2 ? -(z + 1) / 2 : z / 2); }
+      let x = 0, y = 0; c.beginPath();
+      for (let j = 0; j + 1 < v.length; j += 2) { x += v[j]; y += v[j + 1]; const X = x / 2 * Z, Y = y / 2 * Z; if (j === 0) { c.moveTo(X, Y); c.lineTo(X + 0.1, Y + 0.1); } else c.lineTo(X, Y); }
+      c.stroke();
+    });
+    return (SIG_IMG[sig] = cv.toDataURL('image/png'));
+  } catch (e) { return ''; }
+}
+function vsSigHtml(r) { return r.sig ? `<img src="${esc(sigSrc(r.sig))}" alt="서명">` : '<span class="muted">서명 없음</span>'; }
 ACT.vsOpen = async d => {
   let r;
   const row = (((st(S.tab).data || {}).rows) || []).find(x => x.id === d.id), got = VS_DET[d.id];
@@ -1702,7 +1724,7 @@ ACT.vsPrint = async () => {
   printHtml(`<div style="font-family:inherit"><h1 style="font-size:16pt;text-align:center;margin:0 0 4px">출입 관리 대장</h1>
     <div style="text-align:center;font-size:10pt;margin-bottom:8px">${esc((SITE() || {}).name || '')} · ${esc(s.from)} ~ ${esc(s.to)} · ${rows.length}건 · QR 전자 등록 (안전수칙 확인 서명)</div>
     <table style="width:100%;border-collapse:collapse"><tr>${['일자', 'No', '입장', '퇴장', '성명', '회사', '연락처', '차량번호', '방문 목적', '서명'].map(h => `<th style="${td};background:#eee">${h}</th>`).join('')}</tr>
-    ${rows.map(x => `<tr style="page-break-inside:avoid"><td style="${td}">${esc(x.date.slice(5).replace('-', '/'))}</td><td style="${td};text-align:center">${vsNo(x.no)}</td><td style="${td}">${esc(x.at)}</td><td style="${td}">${esc(x.outAt || '')}</td><td style="${td}">${esc(x.name)}</td><td style="${td}">${esc(x.company)}</td><td style="${td}">${esc(vsTel(x.phone))}</td><td style="${td}">${esc(x.car || '')}</td><td style="${td}">${esc(x.purpose)}${x.ref ? '<br>' + esc(x.ref) : ''}</td><td style="${td};width:70px;text-align:center">${x.sig ? `<img src="${esc(x.sig)}" style="height:22px;max-width:66px">` : ''}</td></tr>`).join('')}</table></div>`);
+    ${rows.map(x => `<tr style="page-break-inside:avoid"><td style="${td}">${esc(x.date.slice(5).replace('-', '/'))}</td><td style="${td};text-align:center">${vsNo(x.no)}</td><td style="${td}">${esc(x.at)}</td><td style="${td}">${esc(x.outAt || '')}</td><td style="${td}">${esc(x.name)}</td><td style="${td}">${esc(x.company)}</td><td style="${td}">${esc(vsTel(x.phone))}</td><td style="${td}">${esc(x.car || '')}</td><td style="${td}">${esc(x.purpose)}${x.ref ? '<br>' + esc(x.ref) : ''}</td><td style="${td};width:70px;text-align:center">${x.sig ? `<img src="${esc(sigSrc(x.sig))}" style="height:22px;max-width:66px">` : ''}</td></tr>`).join('')}</table></div>`);
 };
 
 async function vsBan(s) {

@@ -175,18 +175,38 @@ function drawForm() {
   };
 }
 function sigPad(cv) {
-  var c = cv.getContext('2d'), down = false; ST.sig = false;
+  var c = cv.getContext('2d'), down = false, S = [], cur = null; ST.sig = false;
   var fit = function () { var r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * 2); cv.height = Math.round(r.height * 2); c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#111'; };
   fit();
   var pt = function (e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-  cv.addEventListener('pointerdown', function (e) { down = true; ST.sig = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} var p = pt(e); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + .1, p[1] + .1); c.stroke(); e.preventDefault(); });
-  cv.addEventListener('pointermove', function (e) { if (!down) return; var p = pt(e); c.lineTo(p[0], p[1]); c.stroke(); e.preventDefault(); });
+  cv.addEventListener('pointerdown', function (e) { down = true; ST.sig = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} var p = pt(e); cur = [p]; S.push(cur); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + .1, p[1] + .1); c.stroke(); e.preventDefault(); });
+  cv.addEventListener('pointermove', function (e) { if (!down) return; var p = pt(e); if (cur) cur.push(p); c.lineTo(p[0], p[1]); c.stroke(); e.preventDefault(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { cv.addEventListener(n, function () { down = false; }); });
-  return { clear: function () { c.clearRect(0, 0, cv.width, cv.height); ST.sig = false; }, data: function () {
+  return { clear: function () { c.clearRect(0, 0, cv.width, cv.height); ST.sig = false; S = []; cur = null; }, data: function () {
     if (!ST.sig) return '';
-    var o = document.createElement('canvas'); o.width = 360; o.height = Math.round(360 * cv.height / cv.width);
-    o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/png');
+    return sigEnc(S, cv.width, cv.height);
   } };
+}
+var SIGB = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+function sigRdp(p, e) {
+  if (p.length < 3) return p;
+  var a = p[0], b = p[p.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1, dm = 0, id = 0;
+  for (var i = 1; i < p.length - 1; i++) { var d = Math.abs(dy * p[i][0] - dx * p[i][1] + b[0] * a[1] - b[1] * a[0]) / L; if (d > dm) { dm = d; id = i; } }
+  if (dm > e) return sigRdp(p.slice(0, id + 1), e).slice(0, -1).concat(sigRdp(p.slice(id), e));
+  return [a, b];
+}
+function sigEnc(S, w, h) {
+  var k = 360 / w, H = Math.max(10, Math.round(h * k)), lw = Math.round(5 * k * 10), out = [];
+  S.forEach(function (st) {
+    var q = [], s = '', px = 0, py = 0;
+    st.forEach(function (p) { var x = Math.round(p[0] * k * 2), y = Math.round(p[1] * k * 2), l = q[q.length - 1]; if (!l || l[0] !== x || l[1] !== y) q.push([x, y]); });
+    sigRdp(q, 0.6).forEach(function (p) {
+      [p[0] - px, p[1] - py].forEach(function (d) { var z = d < 0 ? (-d * 2 - 1) : d * 2; do { var ch = z & 31; z = z >> 5; if (z) ch = ch | 32; s += SIGB.charAt(ch); } while (z); });
+      px = p[0]; py = p[1];
+    });
+    if (s) out.push(s);
+  });
+  return 'S1:' + H + ',' + lw + ':' + out.join('.');
 }
 function drawRules() {
   $('#app').innerHTML = head('사내 안전수칙', '읽고 아래에 서명해 주세요', 2) + '<div class="w">' +
