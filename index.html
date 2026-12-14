@@ -1086,6 +1086,20 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('gate_' + k); if (v === '' || v === null) localStorage.removeItem('gate_' + k); else localStorage.setItem('gate_' + k, v); } catch (e) { return null; } };
 const tokGet = () => { try { return sessionStorage.getItem('gate_tk') || localStorage.getItem('gate_tk') || null; } catch (e) { return null; } };
 const tokSet = (t, keep) => { try { sessionStorage.removeItem('gate_tk'); localStorage.removeItem('gate_tk'); if (t) (keep ? localStorage : sessionStorage).setItem('gate_tk', t); } catch (e) {} shellPost({ k: 'set', t: keep ? (t || '') : '' }); };
+/* ---------- 즉각 반응: 마지막으로 본 화면 자료를 이 기기에 저장해 두고 열자마자 보여 준 뒤, 뒤에서 새 자료로 바꾼다 ----------
+ * 로그인 유지를 고른 기기는 localStorage, 아니면 sessionStorage(창 닫으면 지워짐). 로그아웃·다른 사람 로그인 시 모두 지운다.
+ * QR·현황판 주소(열쇠가 들어 있음)는 저장하지 않는다. */
+const LCK = 'gate_c1_';
+const lcSt = () => { try { return localStorage.getItem('gate_tk') ? localStorage : sessionStorage; } catch (e) { return null; } };
+const lcKey = k => LCK + (S.user ? S.user.id : '') + '_' + k;
+function lcGet(k) { try { const st = lcSt(), raw = st && S.user && st.getItem(lcKey(k)); const o = raw ? JSON.parse(raw) : null; return o ? o.v : null; } catch (e) { return null; } }
+function lcPut(k, v) { const st = lcSt(); if (!st || !S.user || !S.token) return; try { const val = JSON.stringify({ at: Date.now(), v }); if (val.length < 900000) st.setItem(lcKey(k), val); } catch (e) { lcWipe(); } }
+function lcWipe() { [localStorage, sessionStorage].forEach(st => { try { Object.keys(st).filter(k => k.indexOf(LCK) === 0).forEach(k => st.removeItem(k)); } catch (e) {} }); }
+const tkTail = () => String(S.token || '').slice(-12);
+function bootGet() { try { const st = lcSt(), o = st && JSON.parse(st.getItem(LCK + 'boot') || 'null'); return o && o.t === tkTail() && o.b && o.b.user ? o.b : null; } catch (e) { return null; } }
+function bootPut(b) { const st = lcSt(); if (!st || !S.token) return; try { st.setItem(LCK + 'boot', JSON.stringify({ t: tkTail(), b })); } catch (e) {} }
+function infoGet() { try { return JSON.parse(localStorage.getItem('gate_info') || 'null'); } catch (e) { return null; } }
+function infoPut(i) { try { localStorage.setItem('gate_info', JSON.stringify(i)); } catch (e) {} }
 const SHELL_ORIGIN = ['https:', '', 'seyang-gate.github.io'].join('/');
 const inShell = () => { try { return window.top !== window.self; } catch (e) { return true; } };
 function shellPost(m) { try { if (inShell()) window.top.postMessage(Object.assign({ sgt: 1 }, m), SHELL_ORIGIN); else if (typeof window.sgtShell === 'function') window.sgtShell(m); } catch (e) {} }
@@ -1111,7 +1125,7 @@ function gs(action, data, tries) {
     google.script.run.withSuccessHandler(raw => {
       let r; try { r = JSON.parse(raw); } catch (e) { return reject(new Error('서버 응답을 읽지 못했습니다.')); }
       if (r.ok) return resolve(r.data);
-      if (r.code === 'AUTH') { S.token = null; tokSet(''); showLogin('다시 로그인해 주세요.'); }
+      if (r.code === 'AUTH') { S.token = null; tokSet(''); lcWipe(); showLogin('다시 로그인해 주세요.'); }
       if (r.code === 'PW') pwModal(true);
       const er = new Error(r.error || '오류가 발생했습니다.'); if (r.code) er.code = r.code; reject(er);
     }).withFailureHandler(e => reject(new Error((e && e.message) || '서버와 통신하지 못했습니다.'))).api(JSON.stringify({ action, token: S.token, data }));
@@ -1290,19 +1304,39 @@ function showLogin(msg) {
     catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = '로그인'; }
   };
 }
-async function afterLogin(r, keep) { S.token = r.token; tokSet(r.token, keep); S.sub = {}; VSN.since = {}; VSN.date = ''; VSN.inside = {}; $('#main').innerHTML = ''; await boot(); }
-async function boot() {
-  let b; try { b = await gs('boot'); } catch (e) { if (e.code !== 'AUTH' && e.code !== 'PW') showLogin(e.message); return; }
+async function afterLogin(r, keep) { S.token = r.token; tokSet(r.token, keep); S.sub = {}; VSN.since = {}; VSN.date = ''; VSN.inside = {}; $('#main').innerHTML = ''; if (r.boot) await bootUse(r.boot, false); else await boot(); }
+function bootApply(b) {
   S.user = b.user; S.sites = b.sites; if (b.logo !== undefined) S.info.logo = b.logo; $('#logo').innerHTML = logoHtml();
   $('#loginOv').style.display = 'none'; $('#loginOv').innerHTML = ''; $('#app').style.display = ''; shellPost({ k: 'ready' });
   $('#quick').innerHTML = `<span class="who"><b>${esc(S.user.name)}</b> <span class="muted">${isAdmin() ? '전체 관리자' : esc((S.sites[0] || {}).name || '') + ' 담당'}</span></span><button class="btn" data-act="pw">비밀번호 변경</button><button class="btn" data-act="logout">로그아웃</button><button class="btn" data-act="hardReload" title="전체 새로고침" aria-label="전체 새로고침">⟳</button>`;
   $('#foot').innerHTML = `세양물류 출입관리 · 내부 시스템 - 무단 복제 및 외부 반출 금지 <span class="muted" style="font-size:11px">· v${esc(b.version)}</span>`;
   drawTabs();
+}
+/* bg: 저장해 둔 화면을 먼저 보여 준 상태에서 뒤에서 확인만 한다 (바뀐 게 있을 때만 다시 그림) */
+async function boot(bg) {
+  let b;
+  try { b = await gs('boot', bg ? { lite: 1 } : {}); } catch (e) { if (!bg && e.code !== 'AUTH' && e.code !== 'PW') showLogin(e.message); return; }
+  return bootUse(b, bg);
+}
+async function bootUse(b, bg) {
+  const prevId = S.user && S.user.id;
+  if (bg && prevId === b.user.id && !b.user.mustChange) {
+    const same = JSON.stringify([S.user, S.sites]) === JSON.stringify([b.user, b.sites]);
+    bootPut(b);
+    if (!same) { bootApply(b); go(S.tab); }
+    else { S.info.logo = b.logo; $('#foot').innerHTML = $('#foot').innerHTML.replace(/v[0-9-]+/, 'v' + esc(b.version)); }
+    return;
+  }
+  if (prevId && prevId !== b.user.id) { lcWipe(); S.sub = {}; }
+  const ov = b.ov, day = b.day; delete b.ov; delete b.day;
+  bootPut(b); bootApply(b);
+  if (ov) { const s = st('all', {}); s.data = ov; s.at = Date.now(); lcPut('ov', { r: ov, at: s.at }); }
+  if (day && b.user.site) { const s = st(b.user.site, { view: 'today', date: today(), from: today().slice(0, 8) + '01', to: today(), data: null, key: '' }); s.mon = s.mon || {}; s.mon[today().slice(0, 7)] = { d: day, at: Date.now(), part: true }; }
   if (S.user.mustChange) { $('#main').innerHTML = ''; pwModal(true); return; }
   await go(store('tab'));
-  setTimeout(vsPoll, 1500);
+  setTimeout(vsPoll, 1500); setTimeout(vsWarm, 800);
 }
-ACT.logout = async () => { await gs('logout', {}).catch(() => {}); S.token = null; tokSet(''); S.sub = {}; showLogin('로그아웃했습니다.'); };
+ACT.logout = async () => { await gs('logout', {}).catch(() => {}); S.token = null; tokSet(''); lcWipe(); S.sub = {}; showLogin('로그아웃했습니다.'); };
 ACT.pw = () => pwModal(false);
 ACT.hardReload = () => { S.sub = {}; drawTabs(); go(S.tab); setTimeout(vsPoll, 500); };
 function pwModal(forced) {
@@ -1328,13 +1362,22 @@ function pwModal(forced) {
 const seenTxt = (t, now) => { if (!t) return ['', '연결 기록 없음']; const m = Math.round((now - t) / 60000); return m <= 2 ? ['g', '연결됨'] : ['', m < 60 ? m + '분 전 마지막 연결' : '오래 연결 없음']; };
 VIEW.all = async m => {
   const s = st('all', {});
-  if (!s.data) m.innerHTML = SKEL_C;
-  const r = await gs('overview');
+  if (!s.data) { const c = lcGet('ov'); if (c) { s.data = c.r; s.at = c.at; } }
+  const fresh = () => gs('overview').then(r => { const ch = JSON.stringify(r.sites) !== JSON.stringify(s.data && s.data.sites) || r.today !== (s.data && s.data.today); s.data = r; s.at = Date.now(); lcPut('ov', { r, at: s.at }); return ch; });
+  if (s.data) {
+    allDraw(m, s);
+    if (!s.bgP) { bgOn('all'); s.bgP = fresh().then(ch => { if (S.tab === 'all' && !$('.overlay')) { if (ch) allDraw($('#main'), s); else { const e = $('#main .allat'); if (e) e.textContent = '30초마다 자동 확인 · ' + new Date(s.at).toTimeString().slice(0, 8); } } }, () => {}).then(() => { s.bgP = null; bgOff('all'); }); }
+    return;
+  }
+  await fresh();
   if (S.tab !== 'all') return;
-  s.data = r; s.at = Date.now();
+  allDraw(m, s);
+};
+function allDraw(m, s) {
+  const r = s.data;
   const L = r.sites, inside = L.reduce((a, x) => a + x.inside, 0), tot = L.reduce((a, x) => a + x.total, 0);
   const off = L.filter(x => x.kio && x.state !== 'off' && seenTxt(x.kioSeen, r.now)[0] !== 'g').length;
-  m.innerHTML = `<div class="card"><div class="chead"><h2>전체 현황 <small>${Number(r.today.slice(5, 7))}월 ${Number(r.today.slice(8))}일 (${wdName(r.today)}) · 사업장 ${L.length}곳</small></h2><span class="sp"></span><span class="muted" style="font-size:12px;margin-right:8px">30초마다 자동 확인 · ${new Date(s.at).toTimeString().slice(0, 8)}</span><button class="btn sm" data-act="go" data-tab="all">새로고침</button></div>
+  m.innerHTML = `<div class="card"><div class="chead"><h2>전체 현황 <small>${Number(r.today.slice(5, 7))}월 ${Number(r.today.slice(8))}일 (${wdName(r.today)}) · 사업장 ${L.length}곳</small></h2><span class="sp"></span><span class="muted allat" style="font-size:12px;margin-right:8px">30초마다 자동 확인 · ${new Date(s.at).toTimeString().slice(0, 8)}</span><button class="btn sm" data-act="go" data-tab="all">새로고침</button></div>
     <div class="stats vsst"><div class="stat dark"><span>지금 사내 (전 사업장)</span><b>${inside}</b></div><div class="stat"><span>오늘 등록</span><b>${tot}</b></div><div class="stat"><span>연결 안 된 태블릿</span><b>${off}</b></div><div class="stat"><span>닫힌 사업장</span><b>${L.filter(x => x.state === 'off').length}</b></div></div>
     <p class="hint" style="margin:0">사업장 카드의 [들어가기]를 누르면 그 사업장 출입 기록으로 갑니다. 사업장 담당자는 이 화면을 볼 수 없습니다.</p></div>
     ${L.length ? `<div class="gtgrid">${L.map(x => { const k = seenTxt(x.kioSeen, r.now), b = seenTxt(x.brdSeen, r.now), closed = x.state === 'off'; return `<div class="card gtsite"${closed ? ' style="opacity:.6"' : ''}><div class="chead"><h2>${esc(x.name)} <small>${esc(x.loc || '')}${x.mgr ? ' · 담당 ' + esc(x.mgr) : ''}</small></h2><span class="sp"></span><span class="badge ${closed ? '' : x.on ? 'g' : 'vsauto'}">${closed ? '닫힘' : x.on ? '운영 중' : '등록 꺼짐'}</span></div>
@@ -1473,10 +1516,17 @@ VIEW.site = async m => {
   const from = v === 'range' ? s.from : v === 'today' ? s.date : today(), to = v === 'range' ? s.to : v === 'today' ? s.date : today();
   const yms = []; for (let k = from.slice(0, 7); k <= to.slice(0, 7) && yms.length < 4; ) { yms.push(k); const x = toDate(k + '-01'); x.setMonth(x.getMonth() + 1); k = ymd(x).slice(0, 7); }
   s.mon = s.mon || {};
+  const ymT = today().slice(0, 7), tdOnly = from === today() && to === today(), onlyToday = v === 'today' && tdOnly;
+  const partOk = k => onlyToday || (tdOnly && s.mon[k].d && s.mon[k].d.cfg);
+  if (!s.mon[ymT]) { const c = lcGet('day_' + S.tab); if (c && c.date === today()) s.mon[ymT] = { d: c.d, at: 0, part: true }; }
   const compose = () => { const ms = yms.map(k => s.mon[k].d), rows = [].concat(...ms.map(d => d.rows)).filter(r => r.date >= from && r.date <= to).sort((a, b) => a.date === b.date ? b.no - a.no : (a.date < b.date ? 1 : -1)); return Object.assign({}, ms[ms.length - 1], { rows }); };
   if (yms.length <= 3 && from <= to) {
-    const miss = yms.filter(k => !s.mon[k]);
-    if (miss.length) { if (!s.data) m.innerHTML = head + SKEL_C; else if (s.key !== key) m.innerHTML = head + SKEL_C; await Promise.all(miss.map(k => vsMonth(s, k))); }
+    const miss = yms.filter(k => !s.mon[k] || (s.mon[k].part && !partOk(k)));
+    if (miss.length) {
+      if (!s.data) m.innerHTML = head + SKEL_C; else if (s.key !== key) m.innerHTML = head + SKEL_C;
+      if (tdOnly && miss.length === 1 && miss[0] === ymT) { await vsToday(s, S.tab); vsMonth(s, ymT).catch(() => {}); }
+      else await Promise.all(miss.map(k => vsMonth(s, k)));
+    }
     else if (yms.some(k => Date.now() - s.mon[k].at > 30000) && !s.bgP) {
       const tab0 = S.tab; bgOn(tab0);
       s.bgP = Promise.all(yms.filter(k => Date.now() - s.mon[k].at > 30000).map(k => { const old = JSON.stringify(s.mon[k].d); s.mon[k].at = Date.now(); return vsMonth(s, k).then(() => JSON.stringify(s.mon[k].d) !== old); }))
@@ -1484,6 +1534,7 @@ VIEW.site = async m => {
     }
     if (S.sub[S.tab] !== s || !yms.every(k => s.mon[k])) return;
     s.data = compose(); s.key = key; s.at = Date.now();
+    if (onlyToday) { const d = s.data; lcPut('day_' + S.tab, { date: today(), d: { rows: d.rows, ban: d.ban, purposes: d.purposes, blk: d.blk, boss: d.boss, del: d.del } }); }
     const pv = toDate(yms[0] + '-01'); pv.setMonth(pv.getMonth() - 1); const pk = ymd(pv).slice(0, 7);
     if (!s.mon[pk] && !(s.monP && s.monP[pk])) vsMonth(s, pk).catch(() => {});
   } else {
@@ -1496,6 +1547,23 @@ VIEW.site = async m => {
   m.innerHTML = head + await fn(s);
 };
 ACT.vsReload = () => { const s = st(S.tab); s.key = ''; s.mon = {}; redraw(); };
+/* 오늘 기록만 먼저 (작고 빠름) — 한 달치는 뒤에서 vsMonth 가 채운다 */
+function vsToday(s, site) {
+  const ym = today().slice(0, 7);
+  return gs('visitList', { site, from: today(), to: today() }).then(d => { s.mon = s.mon || {}; if (!s.mon[ym] || s.mon[ym].part) s.mon[ym] = { d, at: Date.now(), part: true }; return d; });
+}
+/* 처음 연 뒤 다른 사업장 탭의 오늘 기록을 미리 받아 둔다 (탭을 누르면 바로 보이게) */
+async function vsWarm() {
+  const ym = today().slice(0, 7);
+  if (!S.user || document.hidden) return;
+  const todo = (S.sites || []).filter(x => x.state !== 'off' && x.id !== S.tab).filter(x => { const s = st(x.id, { view: 'today', date: today(), from: today().slice(0, 8) + '01', to: today(), data: null, key: '' }); return !(s.mon && s.mon[ym] && Date.now() - s.mon[ym].at < 60000); });
+  for (let i = 0; i < todo.length; i += 4) {
+    if (!S.user) return;
+    await Promise.all(todo.slice(i, i + 4).map(x => vsToday(st(x.id), x.id).then(d => {
+      lcPut('day_' + x.id, { date: today(), d: { rows: (d.rows || []).filter(r => r.date === today()), ban: d.ban, purposes: d.purposes, blk: d.blk, boss: d.boss, del: d.del } });
+    }, () => {})));
+  }
+}
 function vsMonth(s, ym) {
   s.monP = s.monP || {};
   if (s.monP[ym]) return s.monP[ym];
@@ -2041,9 +2109,23 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 
 /* ---------- 시작 ---------- */
 (async function start() {
-  try { S.info = await gs('info'); } catch (e) { S.info = { installed: true, hasUsers: true }; }
   S.token = tokGet();
   if (!S.token) { S.token = await shellTok(); if (S.token) { try { localStorage.setItem('gate_tk', S.token); } catch (e) {} } }
+  const ci = infoGet(), cb = S.token ? bootGet() : null;
+  const infoP = gs('info').then(i => { infoPut(i); return i; });
+  if (cb && ci) {
+    S.info = ci; bootApply(cb);
+    if (!S.user.mustChange) { go(store('tab')); setTimeout(vsPoll, 1500); setTimeout(vsWarm, 800); }
+    boot(true);
+    infoP.then(i => { S.info = Object.assign(S.info, i); }).catch(() => {});
+    return;
+  }
+  if (!S.token && ci && ci.hasUsers) {
+    S.info = ci; showLogin();
+    infoP.then(i => { const ch = i.installed !== ci.installed || i.hasUsers !== ci.hasUsers; S.info = i; if (ch && !S.user) showLogin(); }).catch(() => {});
+    return;
+  }
+  try { S.info = await infoP; } catch (e) { S.info = { installed: true, hasUsers: true }; }
   if (!S.token || S.info.hasUsers === false) return showLogin();
   boot();
 })();
