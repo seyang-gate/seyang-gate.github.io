@@ -1,6 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-3';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-3';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-3';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-4';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-4';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-4';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-4';
 
 const SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -110,21 +111,35 @@ function blocksSorted() { return Object.values(S.data.blocks).sort((a, b) => a.o
 function mapHTML(mode) {
   const { B, job, rsel, rloc } = ctx(); const rm = resMap();
   const z = mode === 'tv' ? S.tvZoom : S.zoom;
-  const cw = Math.round(56 * z), ch = Math.round(30 * z), fs = z >= 1.5 ? 11 : 10, bw = z >= 1.5 ? 3 : 2;
+  const absMode = Object.values(S.data.blocks).some(b => b.gx !== null);
+  const zr = absMode && z < 1 ? 1 : z, sc = absMode && z < 1 ? z : 1;
+  const cw = Math.round(56 * zr), ch = Math.round(30 * zr), fs = z >= 1.5 ? 11 : (z >= 0.8 ? 10 : 9), bw = z >= 1.5 ? 3 : 2;
   const cnt = job ? 1 : S.pick.length;
   const slots = mode !== 'tv' && S.dest ? plan(B, rm, S.pick, S.dest.block, S.dest.bay, cnt, rloc) || [] : [];
   const need = mode === 'tv' ? null : (job ? job.size : (S.pick.length ? B[findIn(B, S.pick[0]).block].size : null));
   const blockers = rsel ? blockersOf(B, rsel.cntr) : [];
   const newToday = new Set(S.data.jobs.filter(j => j.status === '적재').map(j => j.cntr));
   const tv = mode === 'tv';
-  return '<div class="map">' + blocksSorted().map(b => {
-    const brk = b.br ? '<div class="brk"></div>' : '';
+  const list = blocksSorted(); const useAbs = list.some(b => b.gx !== null);
+  const uw = cw + 3, uh = Math.round((ch + 3) * 1.12); const pos = {}; let W = 0, H = 0;
+  if (useAbs) {
+    let maxY = 0; list.forEach(b => { if (b.gx !== null) maxY = Math.max(maxY, b.gy + b.tiers + 3); });
+    let fx = 0, fy = maxY + 2;
+    list.forEach(b => { let gx = b.gx, gy = b.gy;
+      if (gx === null) { if (fx + b.bays.length > 60) { fx = 0; fy += 8; } gx = fx; gy = fy; fx += b.bays.length + 3; }
+      pos[b.id] = [gx * uw, gy * uh]; const w = b.bays.length * cw + (b.bays.length - 1) * 3 + 20;
+      W = Math.max(W, gx * uw + w + 10); H = Math.max(H, gy * uh + (b.tiers + 2) * (ch + 3) + 60); });
+  } else { W = 0; }
+  if (tv) { S._tvW = W * sc; } else { S._mapW = W * sc; S._uw = uw; S._uh = uh; S._sc = sc; }
+  return (useAbs ? '<div style="width:' + Math.ceil(W * sc) + 'px;height:' + Math.ceil(H * sc) + 'px"><div class="map abs" style="width:' + W + 'px;height:' + H + 'px;transform:scale(' + sc + ');transform-origin:0 0">' : '<div class="map">') + list.map(b => {
+    const brk = b.br && !useAbs ? '<div class="brk"></div>' : '';
     const nb = b.bays.length; const w = nb * cw + (nb - 1) * 3 + 20;
     const focus = !tv && ((rloc && rloc.block === b.id) || (S.dest && S.dest.block === b.id));
     const dim = need && b.size !== need && !(rloc && rloc.block === b.id);
     const free = b.bays.reduce((a, st) => a + b.tiers - st.length, 0);
-    let h = '<div class="blk' + (tv ? ' tv' : '') + (focus ? ' focus' : '') + '" style="width:' + w + 'px;opacity:' + (dim ? 0.4 : 1) + '">';
-    h += '<div class="bh"><b>' + esc(b.name) + '</b><span>' + b.size + 'ft · 빈 ' + free + '</span></div><div class="bays">';
+    const ps = useAbs ? 'position:absolute;left:' + pos[b.id][0] + 'px;top:' + pos[b.id][1] + 'px;' : '';
+    let h = '<div class="blk' + (tv ? ' tv' : '') + (focus ? ' focus' : '') + '" style="' + ps + 'width:' + w + 'px;opacity:' + (dim ? 0.4 : 1) + '">';
+    h += '<div class="bh' + (S.layEdit && !tv ? ' drag' : '') + '"' + (S.layEdit && !tv ? ' data-drag="' + b.id + '"' : '') + '><b>' + esc(b.name) + '</b><span>' + b.size + 'ft · 빈 ' + free + '</span></div><div class="bays">';
     b.bays.forEach((st, i) => {
       h += '<div class="bay" style="width:' + cw + 'px">';
       for (let t = b.tiers; t >= 1; t--) {
@@ -145,7 +160,7 @@ function mapHTML(mode) {
             else if (blockers.indexOf(c.id) >= 0) { bd = '#E0A800'; bs = 'dashed'; tag = '막음'; }
           }
           const noId = c.id.indexOf('미상') === 0; const last = noId ? ((c.note || '미상').slice(0, 3)) : c.id.slice(-4), full = noId ? (c.note || '번호 미상') : c.id.slice(0, 4) + '\n' + c.id.slice(4);
-          txt = z < 1 ? (tag || last) : (z >= 1.5 && tag ? tag + '\n' + full : full);
+          txt = z < 0.8 ? (tag || '') : z < 1 ? (tag || last) : (z >= 1.5 && tag ? tag + '\n' + full : full);
           if (!tv && rsel && c.id === rsel.cntr && S.arm) txt = '한번 더';
         }
         const st2 = 'height:' + ch + 'px;border:' + bw + 'px ' + bs + ' ' + bd + ';background:' + bg + ';color:' + fg + ';font-size:' + fs + 'px';
@@ -163,7 +178,7 @@ function mapHTML(mode) {
       h += '<div class="bar"><span><b>' + esc(S.arm ? rsel.cntr + ' 상차' : (cnt + '개 → ' + where)) + '</b><small>' + esc(ids) + '</small></span><button class="btn" data-a="barCancel">취소</button><button class="btn pri" style="background:' + (S.arm ? '#C2560C' : job ? '#0B7A50' : '#0B3D91') + '" data-a="barOk">' + label + '</button></div>';
     }
     return brk + h + '</div>';
-  }).join('') + '</div>';
+  }).join('') + '</div>' + (useAbs ? '</div>' : '');
 }
 function legendHTML() {
   return '<div class="legend">' + Object.keys(SH).map(k => '<span><i style="background:' + SH[k].bg + '"></i>' + SH[k].n + '</span>').join('') +
@@ -219,13 +234,13 @@ function eqHTML() {
     (S.data.logs.slice(0, 4).map(l => '<div class="lg">' + hhmm(l.t) + ' · ' + esc(l.txt) + '</div>').join('') || '<small>아직 없음</small>') + '</div></aside>' +
     '<section class="main"><div class="top"><div class="guide" style="color:' + gc + '">' + esc(g) + (S.busy ? ' · 저장 중…' : '') + '</div>' +
     (showClear ? '<button class="btn" data-a="clear">선택 해제</button>' : '') +
-    '<button class="btn sq" data-a="zoom" data-d="-1" aria-label="축소">−</button><span class="zp">' + Math.round(S.zoom * 100) + '%</span><button class="btn sq" data-a="zoom" data-d="1" aria-label="확대">+</button><button class="btn" data-a="zoomFit">전체 보기</button></div>' +
+    (S.role === 'admin' ? '<button class="btn' + (S.layEdit ? ' pri' : '') + '" data-a="layEdit">' + (S.layEdit ? '배치 편집 끝' : '배치 편집') + '</button>' : '') + '<button class="btn sq" data-a="zoom" data-d="-1" aria-label="축소">−</button><span class="zp">' + Math.round(S.zoom * 100) + '%</span><button class="btn sq" data-a="zoom" data-d="1" aria-label="확대">+</button><button class="btn" data-a="zoomFit">전체 보기</button></div>' +
     '<div class="mapwrap">' + mapHTML('eq') + '</div></section></div>';
 }
 function tvHTML() {
   const B = S.data.blocks;
   const ins = S.data.jobs, outs = S.data.res.filter(r => r.status !== '상차완료').sort((a, b) => a.date.localeCompare(b.date));
-  return '<div class="tvw"><section class="tvmain"><div class="top"><b class="tvt">야드맵 실시간 재고</b><span class="tvs">100% 이상 전체 번호 · 80%는 끝 4자리</span><button class="btn dk sq" data-a="tvzoom" data-d="-1">−</button><span class="zp">' + Math.round(S.tvZoom * 100) + '%</span><button class="btn dk sq" data-a="tvzoom" data-d="1">+</button></div><div class="mapwrap">' + mapHTML('tv') + '</div></section>' +
+  return '<div class="tvw"><section class="tvmain"><div class="top"><b class="tvt">야드맵 실시간 재고</b><span class="tvs">100% 이상 전체 번호 · 80%는 끝 4자리</span><button class="btn dk sq" data-a="tvzoom" data-d="-1">−</button><span class="zp">' + Math.round(S.tvZoom * 100) + '%</span><button class="btn dk sq" data-a="tvzoom" data-d="1">+</button><button class="btn dk" data-a="tvFit">전체 보기</button></div><div class="mapwrap">' + mapHTML('tv') + '</div></section>' +
     '<aside class="tvside"><div class="ts in"><b>반입</b><span>대기 ' + ins.length + '</span></div>' +
     ins.map(j => '<div class="tr"><div><b>' + esc(j.cntr) + '</b><em class="st ' + (j.status === '도착' ? 'y' : 'g') + '">' + (j.status === '도착' ? '하차 대기' : '도착 전') + '</em></div><small>' + esc(j.car) + ' · ' + esc(shOf(j.sh).n) + '</small></div>').join('') +
     '<div class="ts out"><b>반출</b><span>예약 ' + outs.length + '</span></div>' +
@@ -271,7 +286,7 @@ function adminHTML() {
 }
 function editorHTML() {
   const list = blocksSorted();
-  let h = '<div class="two" style="padding-top:0"><div class="card"><h2>구역 편집</h2><p class="muted">순서(▲▼)가 맵에 나오는 순서입니다. 「새 줄」을 켜면 그 구역부터 다음 줄에 놓입니다.</p><div class="list">';
+  let h = '<div class="two" style="padding-top:0"><div class="card"><h2>구역 편집</h2><p class="muted">맵 위치는 「시트 배치 적용」으로 시트와 같게 놓고, 장비 태블릿 화면의 「배치 편집」에서 구역 이름 줄을 끌어 옮깁니다. (위치가 없는 새 구역은 맵 맨 아래에 놓입니다)</p><button class="btn pri" data-a="sheetLayout">시트 배치 적용 (신대륙 야드 시트 위치대로)</button><div class="list">';
   h += list.map((b, k) => { const n = b.bays.reduce((a, st) => a + st.length, 0);
     return '<div class="li' + (S.edit === b.id ? ' sel' : '') + '"><div><b>' + esc(b.name) + (b.br ? ' <em class="badge">새 줄</em>' : '') + '</b><small>' + b.size + 'ft · ' + b.bays.length + '열 · ' + b.tiers + '단 · 컨 ' + n + '개</small></div>' +
       '<button class="btn sq" data-a="bMove" data-id="' + b.id + '" data-d="-1" aria-label="위로"' + (k === 0 ? ' disabled' : '') + '>▲</button><button class="btn sq" data-a="bMove" data-id="' + b.id + '" data-d="1" aria-label="아래로"' + (k === list.length - 1 ? ' disabled' : '') + '>▼</button><button class="btn" data-a="bEdit" data-id="' + b.id + '">편집</button></div>'; }).join('');
@@ -302,7 +317,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-3 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-4 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -318,15 +333,18 @@ function loginHTML() {
 }
 
 /* ---------- 이벤트 ---------- */
-const ZS = [0.8, 1, 1.2, 1.5, 1.8, 2.2];
-const zstep = (v, d) => ZS[Math.max(0, Math.min(ZS.length - 1, (ZS.indexOf(v) < 0 ? 2 : ZS.indexOf(v)) + d))];
+const ZS = [0.4, 0.5, 0.6, 0.7, 0.8, 1, 1.2, 1.5, 1.8, 2.2];
+const zstep = (v, d) => { let i = 0; ZS.forEach((x, k) => { if (Math.abs(x - v) < Math.abs(ZS[i] - v)) i = k; }); if (d > 0 && ZS[i] > v) i--; if (d < 0 && ZS[i] < v) i++; return ZS[Math.max(0, Math.min(ZS.length - 1, i + d))]; };
+const fitZoom = (cur, mapW) => { const el = document.querySelector('.mapwrap'); if (!el || !mapW) return 1; return Math.max(0.4, Math.min(2.2, Math.floor(cur * (el.clientWidth - 12) / mapW * 20) / 20)); };
 const H = {
   tab: d => set({ tab: d.k, toast: '' }),
   cell: d => onCell(d.b, +d.i, +d.t, d.id || null),
   barOk: () => confirmAction(), barCancel: () => set({ dest: null, arm: false, toast: '', panelHidden: false }),
   clear: () => set({ sel: null, pick: [], dest: null, arm: false, toast: '', panelHidden: false }),
   panelClose: () => set({ panelHidden: true }), panelOpen: () => set({ panelHidden: false }),
-  zoom: d => set({ zoom: zstep(S.zoom, +d.d) }), zoomFit: () => set({ zoom: 1 }), tvzoom: d => set({ tvZoom: zstep(S.tvZoom, +d.d) }),
+  zoom: d => set({ zoom: zstep(S.zoom, +d.d) }), zoomFit: () => set({ zoom: fitZoom(S.zoom, S._mapW) }), tvFit: () => set({ tvZoom: fitZoom(S.tvZoom, S._tvW) }),
+  layEdit: () => set({ layEdit: !S.layEdit, toast: S.layEdit ? '' : '배치 편집: 구역 이름 줄을 끌어서 옮기면 바로 저장됩니다' }),
+  sheetLayout: () => { const L = SHEET_LAYOUT[S.siteId]; if (!L) return set({ toast: '이 사업장의 시트 배치 자료가 없습니다' }); const bs = {}; Object.keys(L).forEach(id => { if (S.data.blocks[id]) bs[id] = { gx: L[id][0], gy: L[id][1] }; }); if (!confirm(Object.keys(bs).length + '개 구역을 시트 배치대로 놓을까요?')) return; commit({ blockSet: bs, log: '야드맵을 시트 배치로 맞춤' }, '시트 배치 적용 완료'); }, tvzoom: d => set({ tvZoom: zstep(S.tvZoom, +d.d) }),
   task: d => { if (d.t === 'in' && d.here !== '1') return set({ toast: '아직 도착 전 · 도착 처리 후 작업 가능' }); selectTask(d.t, d.id); },
   setSh: d => { const B = S.data.blocks; const byBlock = {}; S.pick.forEach(id => { const l = findIn(B, id); if (l) (byBlock[l.block] = byBlock[l.block] || []).push(id); });
     const nb = {}; Object.keys(byBlock).forEach(b => { nb[b] = B[b].bays.map(st => st.map(c => byBlock[b].indexOf(c.id) >= 0 ? Object.assign({}, c, { sh: d.k }) : c)); });
@@ -378,6 +396,14 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-a]'
 document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
 document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); else if (el.dataset.a === 'efBr') { S.ef.br = el.checked; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
+
+let drag = null;
+document.addEventListener('pointerdown', e => { const h = e.target.closest('[data-drag]'); if (!h) return; const el = h.parentElement; drag = { id: h.dataset.drag, el, sx: e.clientX, sy: e.clientY, l: parseFloat(el.style.left) || 0, t: parseFloat(el.style.top) || 0 }; el.style.zIndex = 5; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.2)'; e.preventDefault(); });
+document.addEventListener('pointermove', e => { if (!drag) return; const k = S._sc || 1; drag.el.style.left = (drag.l + (e.clientX - drag.sx) / k) + 'px'; drag.el.style.top = (drag.t + (e.clientY - drag.sy) / k) + 'px'; });
+document.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null;
+  if (Math.abs(e.clientX - d.sx) < 4 && Math.abs(e.clientY - d.sy) < 4) { render(); return; }
+  const k = S._sc || 1; const gx = Math.max(0, Math.round((d.l + (e.clientX - d.sx) / k) / S._uw)), gy = Math.max(0, Math.round((d.t + (e.clientY - d.sy) / k) / S._uh));
+  commit({ blockSet: { [d.id]: { gx, gy } } }, (S.data.blocks[d.id] || {}).name + ' 위치 저장'); });
 
 /* ---------- 시작 ---------- */
 let unsub = null;

@@ -89,3 +89,6 @@ select{height:40px;border-radius:8px;border:1px solid #C9D1DC;font-family:inheri
 .btn.danger{color:#8B1A1A;border-color:#E8B4B4}
 .btn:disabled{opacity:.35;cursor:default}
 .btn{white-space:nowrap}
+.map.abs{position:relative;display:block}
+.bh.drag{cursor:grab;background:#FFF4D6;border-radius:6px;padding:2px 4px;touch-action:none}
+.bh{flex-wrap:nowrap;min-width:0}.bh b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

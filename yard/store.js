@@ -1,5 +1,5 @@
 // 데이터 저장소: 파이어베이스(실제) 또는 데모(이 기기 메모리)
-import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261221-3';
+import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261221-4';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
@@ -10,7 +10,7 @@ function baysToMap(bays) { const m = {}; bays.forEach((st, i) => { m[String(i)] 
 function mapToBays(m, n) { const out = []; for (let i = 0; i < n; i++) out.push((m && m[String(i)]) || []); return out; }
 function normBlock(id, d) {
   const n = (d.labels || []).length;
-  return { id, name: d.name, size: d.size, tiers: d.tiers || 5, labels: d.labels || [], order: d.order || 0, br: !!d.br, bays: mapToBays(d.bays, n) };
+  return { id, name: d.name, size: d.size, tiers: d.tiers || 5, labels: d.labels || [], order: d.order || 0, br: !!d.br, gx: (typeof d.gx === 'number') ? d.gx : null, gy: (typeof d.gy === 'number') ? d.gy : null, bays: mapToBays(d.bays, n) };
 }
 export function today(offset) {
   const d = new Date(Date.now() + (offset || 0) * 86400000);
