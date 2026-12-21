@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function email() { return request.auth.token.email.lower(); }
+    function isSuper() { return signedIn() && email() == 'seyang.gate@gmail.com'; }
+    function members(site) { return get(/databases/$(db)/documents/sites/$(site)).data.members; }
+    function siteExists(site) { return exists(/databases/$(db)/documents/sites/$(site)); }
+    function roleIs(site, roles) {
+      return signedIn() && siteExists(site) && members(site) != null
+        && email() in members(site) && members(site)[email()] in roles;
+    }
+
+    match /sites/{site} {
+      allow read: if isSuper() || roleIs(site, ['admin', 'office', 'equip', 'view']);
+      allow write: if isSuper() || roleIs(site, ['admin']);
+
+      match /{sub=**} {
+        allow read: if isSuper() || roleIs(site, ['admin', 'office', 'equip', 'view']);
+        allow write: if isSuper() || roleIs(site, ['admin', 'office', 'equip']);
+      }
+    }
+  }
+}
