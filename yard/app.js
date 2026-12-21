@@ -1,7 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-8';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-8';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-8';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-8';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-9';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-9';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-9';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-9';
 
 const DEF_SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -337,7 +337,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-8 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-9 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -425,7 +425,7 @@ const H = {
   demo: () => { S.user = { email: '데모' }; S.role = 'admin'; start(); },
   logout: async () => { await store.signOut(); location.reload(); }
 };
-document.addEventListener('click', e => { if (S._skipClick) { S._skipClick = false; return; } const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
+document.addEventListener('click', e => { if (S._skipClick) { S._skipClick = false; return; } const el = e.target.closest('[data-a]'); if (!el && S.tab === 'eq' && (S.pick.length || S.dest || S.arm) && !e.target.closest('button, input, select, label, .left, .bar')) { set({ pick: [], dest: null, arm: false, toast: '', panelHidden: false }); return; } if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'shName') { S.shEdit[el.dataset.k].n = el.value; } else if (el.dataset.a === 'shColor') { S.shEdit[el.dataset.k].bg = el.value; S.shEdit[el.dataset.k].fg = fgFor(el.value); } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
 document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); else if (el.dataset.a === 'efBr') { S.ef.br = el.checked; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
