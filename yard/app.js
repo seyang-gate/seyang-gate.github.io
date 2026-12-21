@@ -1,7 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-7';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-7';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-7';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-7';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-8';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-8';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-8';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-8';
 
 const DEF_SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -337,7 +337,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-7 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-8 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -425,7 +425,7 @@ const H = {
   demo: () => { S.user = { email: '데모' }; S.role = 'admin'; start(); },
   logout: async () => { await store.signOut(); location.reload(); }
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
+document.addEventListener('click', e => { if (S._skipClick) { S._skipClick = false; return; } const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'shName') { S.shEdit[el.dataset.k].n = el.value; } else if (el.dataset.a === 'shColor') { S.shEdit[el.dataset.k].bg = el.value; S.shEdit[el.dataset.k].fg = fgFor(el.value); } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
 document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); else if (el.dataset.a === 'efBr') { S.ef.br = el.checked; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
@@ -437,6 +437,39 @@ document.addEventListener('pointerup', e => { if (!drag) return; const d = drag;
   if (Math.abs(e.clientX - d.sx) < 4 && Math.abs(e.clientY - d.sy) < 4) { render(); return; }
   const k = S._sc || 1; const gx = Math.max(0, Math.round((d.l + (e.clientX - d.sx) / k) / S._uw)), gy = Math.max(0, Math.round((d.t + (e.clientY - d.sy) / k) / S._uh));
   commit({ blockSet: { [d.id]: { gx, gy } } }, (S.data.blocks[d.id] || {}).name + ' 위치 저장'); });
+
+/* 드래그로 여러 컨 선택 (마우스: 바로 끌기 / 터치: 0.3초 누른 뒤 끌기) */
+let sd = null;
+function sdEnd(apply) {
+  if (!sd) return; clearTimeout(sd.timer); const d = sd; sd = null;
+  document.querySelectorAll('.cell.dsel').forEach(x => x.classList.remove('dsel'));
+  if (!apply || !d.active || d.ids.length < 2) return;
+  const B = S.data.blocks; const { rsel } = ctx();
+  const size = B[findIn(B, d.ids[0]).block].size;
+  const ids = d.ids.filter(id => { const l = findIn(B, id); return l && B[l.block].size === size && !(rsel && id === rsel.cntr); });
+  let pick = S.pick.length && B[findIn(B, S.pick[0]).block].size !== size ? [] : S.pick.slice();
+  if (d.remove) pick = pick.filter(x => ids.indexOf(x) < 0); else ids.forEach(x => { if (pick.indexOf(x) < 0) pick.push(x); });
+  S._skipClick = true; setTimeout(() => { S._skipClick = false; }, 400);
+  const job = ctx().job;
+  set({ sel: job ? null : S.sel, pick, dest: null, arm: false, toast: '', panelHidden: false });
+}
+function sdAdd(el) { if (!sd || !el || !el.dataset.id) return; if (sd.ids.indexOf(el.dataset.id) < 0) sd.ids.push(el.dataset.id); el.classList.add('dsel'); }
+document.addEventListener('pointerdown', e => {
+  if (S.layEdit || !canEdit() || S.tab !== 'eq') return;
+  const el = e.target.closest('button.cell'); if (!el || !el.dataset.id) return;
+  sd = { ids: [], sx: e.clientX, sy: e.clientY, active: e.pointerType === 'mouse', remove: S.pick.indexOf(el.dataset.id) >= 0, first: el };
+  if (sd.active) sdAdd(el);
+  else sd.timer = setTimeout(() => { if (!sd) return; sd.active = true; sdAdd(sd.first); if (navigator.vibrate) navigator.vibrate(15); }, 300);
+});
+document.addEventListener('pointermove', e => {
+  if (!sd) return;
+  if (!sd.active) { if (Math.abs(e.clientX - sd.sx) + Math.abs(e.clientY - sd.sy) > 10) { clearTimeout(sd.timer); sd = null; } return; }
+  const t = document.elementFromPoint(e.clientX, e.clientY); sdAdd(t && t.closest('button.cell'));
+});
+document.addEventListener('pointerup', () => sdEnd(true));
+document.addEventListener('pointercancel', () => sdEnd(false));
+document.addEventListener('touchmove', e => { if (sd && sd.active) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (sd) e.preventDefault(); });
 
 /* ---------- 시작 ---------- */
 let unsub = null;
