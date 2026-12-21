@@ -5,6 +5,7 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
 export const hasFirebase = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
 
+export function baysKey(bays) { return JSON.stringify((bays || []).map(st => (st || []).map(c => c && c.id))); }
 function baysToMap(bays) { const m = {}; bays.forEach((st, i) => { m[String(i)] = st; }); return m; }
 function mapToBays(m, n) { const out = []; for (let i = 0; i < n; i++) out.push((m && m[String(i)]) || []); return out; }
 function normBlock(id, d) {
@@ -41,7 +42,7 @@ export function demoStore(seed) {
     subscribe(siteId, cb) { listeners.push(cb); setTimeout(() => cb(snapshot()), 0); return () => {}; },
     async commit(siteId, ch) {
       Object.keys(ch.expect || {}).forEach(id => {
-        if (JSON.stringify(data.blocks[id].bays) !== ch.expect[id]) throw new Error('conflict');
+        if (baysKey(data.blocks[id].bays) !== ch.expect[id]) throw new Error('conflict');
       });
       Object.entries(ch.blocks || {}).forEach(([id, bays]) => { data.blocks[id] = Object.assign({}, data.blocks[id], { bays }); });
       Object.entries(ch.blockSet || {}).forEach(([id, m]) => { data.blocks[id] = Object.assign({ id, bays: [] }, data.blocks[id] || {}, m); });
@@ -92,8 +93,8 @@ export async function firebaseStore() {
         const ids = Object.keys(ch.expect || {});
         for (const id of ids) {
           const s = await tx.get(ref(site, 'blocks', id));
-          const cur = normBlock(id, s.data());
-          if (JSON.stringify(cur.bays) !== ch.expect[id]) throw new Error('conflict');
+          const cur = s.exists() ? normBlock(id, s.data()) : null;
+          if (!s.exists() || baysKey(cur.bays) !== ch.expect[id]) throw new Error('conflict');
         }
         Object.entries(ch.blocks || {}).forEach(([id, bays]) => tx.update(ref(site, 'blocks', id), { bays: baysToMap(bays) }));
         Object.entries(ch.blockSet || {}).forEach(([id, m]) => { const o = Object.assign({}, m); if (o.bays) o.bays = baysToMap(o.bays); tx.set(ref(site, 'blocks', id), o, { merge: !o.bays }); });

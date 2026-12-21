@@ -1,4 +1,4 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm } from './store.js';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js';
 import { DEFAULT_SITE, SUPER_ADMIN } from './config.js';
 import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js';
 
@@ -43,9 +43,9 @@ function isOffice() { return S.role === 'admin' || S.role === 'office'; }
 async function commit(ch, okMsg) {
   if (S.busy) return; S.busy = true; render();
   try { await store.commit(S.siteId, ch); S.busy = false; set({ toast: okMsg || '' }); }
-  catch (e) { S.busy = false; set({ toast: e.message === 'conflict' || e.message === 'order' ? '다른 장비가 먼저 바꿨습니다. 화면을 확인하고 다시 해 주세요' : '저장 실패: ' + (e.message || e) , dest: null }); }
+  catch (e) { S.busy = false; set({ toast: e.message === 'conflict' || e.message === 'order' ? '다른 장비가 먼저 바꿨습니다. 화면을 확인하고 다시 해 주세요' : '저장 실패: ' + (e.code || '') + ' ' + (e.message || e) , dest: null }); }
 }
-function expectOf(ids) { const o = {}; ids.forEach(id => { o[id] = JSON.stringify(S.data.blocks[id].bays); }); return o; }
+function expectOf(ids) { const o = {}; ids.forEach(id => { o[id] = baysKey(S.data.blocks[id].bays); }); return o; }
 function blocksOut(nb) { const o = {}; Object.keys(nb).forEach(id => { o[id] = nb[id]; }); return o; }
 
 function confirmAction() {
@@ -348,7 +348,7 @@ const H = {
   mRole: (d, el) => { S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); if (el.value) S.members[d.e] = el.value; else delete S.members[d.e]; render(); },
   mAdd: () => { const e = (document.getElementById('newE').value || '').trim().toLowerCase(); if (!e) return; S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); S.members[e] = S.members[e] || 'equip'; render(); },
   mSave: async () => { await store.saveMembers(S.siteId, S.members || {}); set({ members: null, toast: '권한 저장 완료' }); },
-  bEdit: d => { const b = S.data.blocks[d.id]; if (!b) return; set({ edit: d.id, ef: { name: b.name, size: b.size, tiers: b.tiers, labels: b.labels.slice(), bays: b.bays.map(st => st.slice()), br: !!b.br, orig: JSON.stringify(b.bays) } }); },
+  bEdit: d => { const b = S.data.blocks[d.id]; if (!b) return; set({ edit: d.id, ef: { name: b.name, size: b.size, tiers: b.tiers, labels: b.labels.slice(), bays: b.bays.map(st => st.slice()), br: !!b.br, orig: baysKey(b.bays) } }); },
   bNew: () => set({ edit: 'new', ef: { name: '', size: '20', tiers: 5, labels: ['1', '2', '3', '4', '5'], bays: [[], [], [], [], []], br: false, orig: null } }),
   efCancel: () => set({ edit: null, ef: null }),
   efSize: d => { S.ef.size = d.k; render(); },
@@ -367,7 +367,7 @@ const H = {
     const ch = { blockSet: { [id]: { name, size: f.size, tiers: f.tiers, labels, order, br: !!f.br, bays: f.bays } }, log: (isNew ? '구역 추가 · ' : '구역 수정 · ') + name };
     if (!isNew) ch.expect = { [id]: f.orig };
     S.edit = null; S.ef = null; commit(ch, '구역 저장 완료'); },
-  efDel: () => { const b = S.data.blocks[S.edit]; if (b.bays.some(st => st.length)) return set({ toast: '컨이 남아 있는 구역은 삭제할 수 없습니다' }); if (!confirm(b.name + ' 구역을 삭제할까요?')) return; const id = S.edit; S.edit = null; S.ef = null; commit({ blockDel: [id], expect: { [id]: JSON.stringify(b.bays) }, log: '구역 삭제 · ' + b.name }, '구역 삭제 완료'); },
+  efDel: () => { const b = S.data.blocks[S.edit]; if (b.bays.some(st => st.length)) return set({ toast: '컨이 남아 있는 구역은 삭제할 수 없습니다' }); if (!confirm(b.name + ' 구역을 삭제할까요?')) return; const id = S.edit; S.edit = null; S.ef = null; commit({ blockDel: [id], expect: { [id]: baysKey(b.bays) }, log: '구역 삭제 · ' + b.name }, '구역 삭제 완료'); },
   bMove: d => { const list = blocksSorted(); const k = list.findIndex(b => b.id === d.id); const j = k + (+d.d); if (j < 0 || j >= list.length) return;
     const a = list[k], b = list[j]; commit({ blockSet: { [a.id]: { order: b.order }, [b.id]: { order: a.order } } }); },
   login: async () => { try { await store.signIn(document.getElementById('le').value, document.getElementById('lp').value); set({ err: '' }); } catch (e) { set({ err: '로그인 실패: 이메일·비밀번호를 확인하세요' }); } },
