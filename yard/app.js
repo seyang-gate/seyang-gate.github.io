@@ -302,7 +302,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-3 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
