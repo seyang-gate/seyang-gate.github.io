@@ -35,15 +35,19 @@ export function plan(blocks, resIds, pick, blockId, bay, cnt, rloc) {
   });
   return slots.length >= cnt ? slots : null;
 }
-// 선택 토글: 누른 컨과 그 위 컨 함께 선택 / 해제 시 누른 컨과 그 아래 선택 해제
+// 선택 토글: 누른 컨 하나만 선택/해제 (규격이 다르면 새로 선택)
 export function togglePick(blocks, pick, id, exclude) {
-  const l = findIn(blocks, id); if (!l) return pick;
-  const st = blocks[l.block].bays[l.bay];
+  const l = findIn(blocks, id); if (!l || id === exclude) return pick;
   const curSize = pick.length ? blocks[findIn(blocks, pick[0]).block].size : null;
   let p = curSize && curSize !== blocks[l.block].size ? [] : pick.slice();
-  if (p.indexOf(id) >= 0) { const below = st.slice(0, l.tier).map(c => c.id); p = p.filter(x => below.indexOf(x) < 0); }
-  else st.slice(l.tier - 1).forEach(c => { if (p.indexOf(c.id) < 0 && c.id !== exclude) p.push(c.id); });
+  const k = p.indexOf(id); if (k >= 0) p.splice(k, 1); else p.push(id);
   return p;
+}
+// 선택한 컨 위에 쌓여 있지만 선택 안 된 컨 (먼저 옮겨야 함)
+export function aboveUnpicked(blocks, pick) {
+  const out = [];
+  pick.forEach(id => { const l = findIn(blocks, id); if (!l) return; blocks[l.block].bays[l.bay].slice(l.tier).forEach(c => { if (pick.indexOf(c.id) < 0 && out.indexOf(c.id) < 0) out.push(c.id); }); });
+  return out;
 }
 // 이동 계산: 새 bays 상태와 기록 문구를 돌려줌 (원본은 건드리지 않음)
 export function computeMove(blocks, pick, destBlock, slots, incoming) {

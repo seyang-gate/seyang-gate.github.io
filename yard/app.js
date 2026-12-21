@@ -1,7 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-6';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-6';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-6';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-6';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-7';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-7';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-7';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-7';
 
 const DEF_SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -98,6 +98,7 @@ function onCell(blockId, i, t, id) {
     return set({ sel, pick: togglePick(B, job ? [] : S.pick, id, rsel ? rsel.cntr : null), dest: null, arm: false, toast: '', panelHidden: false });
   }
   const cnt = job ? 1 : S.pick.length;
+  if (!job && cnt) { const ab = aboveUnpicked(B, S.pick); if (ab.length) return set({ toast: '선택한 컨 위에 ' + ab.length + '개가 쌓여 있어 이대로는 옮길 수 없습니다 · 노란 점선 컨도 함께 선택하세요' }); }
   if (!cnt) return set({ toast: rsel ? '먼저 옮길 컨을 누르세요' : '옮길 컨을 먼저 누르세요 · 반입 하차는 왼쪽에서 반입 건을 고르세요' });
   const need = job ? job.size : B[findIn(B, S.pick[0]).block].size;
   if (B[blockId].size !== need) return set({ toast: need + 'ft 컨은 ' + need + 'ft 구역에만 놓을 수 있습니다' });
@@ -122,7 +123,7 @@ function mapHTML(mode) {
   const cnt = job ? 1 : S.pick.length;
   const slots = mode !== 'tv' && S.dest ? plan(B, rm, S.pick, S.dest.block, S.dest.bay, cnt, rloc) || [] : [];
   const need = mode === 'tv' ? null : (job ? job.size : (S.pick.length ? B[findIn(B, S.pick[0]).block].size : null));
-  const blockers = rsel ? blockersOf(B, rsel.cntr) : [];
+  const blockers = (rsel ? blockersOf(B, rsel.cntr) : []).concat(mode === 'tv' ? [] : aboveUnpicked(B, S.pick));
   const newToday = new Set(S.data.jobs.filter(j => j.status === '적재').map(j => j.cntr));
   const tv = mode === 'tv';
   const list = blocksSorted(); const useAbs = list.some(b => b.gx !== null);
@@ -194,6 +195,7 @@ function guideText() {
   if (S.toast) return [S.toast, /완료/.test(S.toast) ? '#0B5A3C' : '#8B1A1A'];
   if (!canEdit()) return ['보기 전용 화면입니다', '#5B6778'];
   if (job) return S.dest ? ['초록 칸을 한 번 더 누르면 적재 완료', '#0B5A3C'] : [job.cntr + ' 하차 (' + job.size + 'ft) · 맵에서 빈 칸을 누르세요', '#0B5A3C'];
+  if (S.pick.length && !S.dest) { const ab = aboveUnpicked(B, S.pick); if (ab.length) return ['선택 ' + S.pick.length + '개 · 위에 ' + ab.length + '개(노란 점선)가 쌓여 있어 함께 선택해야 옮길 수 있습니다', '#8A3B00']; }
   if (S.pick.length) return S.dest ? ['초록 칸을 한 번 더 누르면 ' + S.pick.length + '개 이동 완료', '#0B3D91'] : ['선택 ' + S.pick.length + '개 · 옮길 곳의 빈 칸을 누르세요', '#0B3D91'];
   if (rsel && rloc) {
     if (rloc.above > 0) return ['막고 있는 컨을 누르세요', '#8A3B00'];
@@ -335,7 +337,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-6 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-7 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
