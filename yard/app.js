@@ -110,7 +110,7 @@ function blocksSorted() { return Object.values(S.data.blocks).sort((a, b) => a.o
 function mapHTML(mode) {
   const { B, job, rsel, rloc } = ctx(); const rm = resMap();
   const z = mode === 'tv' ? S.tvZoom : S.zoom;
-  const cw = Math.round(40 * z), ch = Math.round((mode === 'tv' ? 24 : 20) * z), fs = z >= 1.5 ? 11 : 10, bw = z >= 1.5 ? 3 : 2;
+  const cw = Math.round(56 * z), ch = Math.round(30 * z), fs = z >= 1.5 ? 11 : 10, bw = z >= 1.5 ? 3 : 2;
   const cnt = job ? 1 : S.pick.length;
   const slots = mode !== 'tv' && S.dest ? plan(B, rm, S.pick, S.dest.block, S.dest.bay, cnt, rloc) || [] : [];
   const need = mode === 'tv' ? null : (job ? job.size : (S.pick.length ? B[findIn(B, S.pick[0]).block].size : null));
@@ -145,7 +145,7 @@ function mapHTML(mode) {
             else if (blockers.indexOf(c.id) >= 0) { bd = '#E0A800'; bs = 'dashed'; tag = '막음'; }
           }
           const noId = c.id.indexOf('미상') === 0; const last = noId ? ((c.note || '미상').slice(0, 3)) : c.id.slice(-4), full = noId ? (c.note || '번호 미상') : c.id.slice(0, 4) + '\n' + c.id.slice(4);
-          txt = z >= 1.8 ? full : (z >= 1.5 && tag ? tag + '\n' + last : last);
+          txt = z < 1 ? (tag || last) : (z >= 1.5 && tag ? tag + '\n' + full : full);
           if (!tv && rsel && c.id === rsel.cntr && S.arm) txt = '한번 더';
         }
         const st2 = 'height:' + ch + 'px;border:' + bw + 'px ' + bs + ' ' + bd + ';background:' + bg + ';color:' + fg + ';font-size:' + fs + 'px';
@@ -225,7 +225,7 @@ function eqHTML() {
 function tvHTML() {
   const B = S.data.blocks;
   const ins = S.data.jobs, outs = S.data.res.filter(r => r.status !== '상차완료').sort((a, b) => a.date.localeCompare(b.date));
-  return '<div class="tvw"><section class="tvmain"><div class="top"><b class="tvt">야드맵 실시간 재고</b><span class="tvs">축소 시 번호 끝 4자리 · 확대 시 전체 번호</span><button class="btn dk sq" data-a="tvzoom" data-d="-1">−</button><span class="zp">' + Math.round(S.tvZoom * 100) + '%</span><button class="btn dk sq" data-a="tvzoom" data-d="1">+</button></div><div class="mapwrap">' + mapHTML('tv') + '</div></section>' +
+  return '<div class="tvw"><section class="tvmain"><div class="top"><b class="tvt">야드맵 실시간 재고</b><span class="tvs">100% 이상 전체 번호 · 80%는 끝 4자리</span><button class="btn dk sq" data-a="tvzoom" data-d="-1">−</button><span class="zp">' + Math.round(S.tvZoom * 100) + '%</span><button class="btn dk sq" data-a="tvzoom" data-d="1">+</button></div><div class="mapwrap">' + mapHTML('tv') + '</div></section>' +
     '<aside class="tvside"><div class="ts in"><b>반입</b><span>대기 ' + ins.length + '</span></div>' +
     ins.map(j => '<div class="tr"><div><b>' + esc(j.cntr) + '</b><em class="st ' + (j.status === '도착' ? 'y' : 'g') + '">' + (j.status === '도착' ? '하차 대기' : '도착 전') + '</em></div><small>' + esc(j.car) + ' · ' + esc(shOf(j.sh).n) + '</small></div>').join('') +
     '<div class="ts out"><b>반출</b><span>예약 ' + outs.length + '</span></div>' +
