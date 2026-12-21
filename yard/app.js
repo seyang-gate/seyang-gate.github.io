@@ -1,7 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-4';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-4';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-4';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-4';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-5';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-5';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-5';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-5';
 
 const SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -139,7 +139,7 @@ function mapHTML(mode) {
     const free = b.bays.reduce((a, st) => a + b.tiers - st.length, 0);
     const ps = useAbs ? 'position:absolute;left:' + pos[b.id][0] + 'px;top:' + pos[b.id][1] + 'px;' : '';
     let h = '<div class="blk' + (tv ? ' tv' : '') + (focus ? ' focus' : '') + '" style="' + ps + 'width:' + w + 'px;opacity:' + (dim ? 0.4 : 1) + '">';
-    h += '<div class="bh' + (S.layEdit && !tv ? ' drag' : '') + '"' + (S.layEdit && !tv ? ' data-drag="' + b.id + '"' : '') + '><b>' + esc(b.name) + '</b><span>' + b.size + 'ft · 빈 ' + free + '</span></div><div class="bays">';
+    h += '<div class="bh' + (S.layEdit && !tv ? ' drag' : '') + '"' + (S.layEdit && !tv ? ' data-drag="' + b.id + '"' : '') + '><b>' + esc(b.name) + '</b>' + (S.layEdit && !tv ? '<button class="ren" data-a="rename" data-id="' + b.id + '">이름 변경</button>' : '') + '<span>' + b.size + 'ft · 빈 ' + free + '</span></div><div class="bays">';
     b.bays.forEach((st, i) => {
       h += '<div class="bay" style="width:' + cw + 'px">';
       for (let t = b.tiers; t >= 1; t--) {
@@ -317,7 +317,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-4 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-5 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -343,6 +343,9 @@ const H = {
   clear: () => set({ sel: null, pick: [], dest: null, arm: false, toast: '', panelHidden: false }),
   panelClose: () => set({ panelHidden: true }), panelOpen: () => set({ panelHidden: false }),
   zoom: d => set({ zoom: zstep(S.zoom, +d.d) }), zoomFit: () => set({ zoom: fitZoom(S.zoom, S._mapW) }), tvFit: () => set({ tvZoom: fitZoom(S.tvZoom, S._tvW) }),
+  rename: d => { const b = S.data.blocks[d.id]; if (!b) return; const nm = (prompt('새 구역 이름', b.name) || '').trim(); if (!nm || nm === b.name) return;
+    if (Object.values(S.data.blocks).some(x => x.name === nm && x.id !== b.id)) return set({ toast: '같은 이름의 구역이 있습니다' });
+    commit({ blockSet: { [b.id]: { name: nm } }, log: '구역 이름 변경 · ' + b.name + ' → ' + nm }, '이름 변경 완료'); },
   layEdit: () => set({ layEdit: !S.layEdit, toast: S.layEdit ? '' : '배치 편집: 구역 이름 줄을 끌어서 옮기면 바로 저장됩니다' }),
   sheetLayout: () => { const L = SHEET_LAYOUT[S.siteId]; if (!L) return set({ toast: '이 사업장의 시트 배치 자료가 없습니다' }); const bs = {}; Object.keys(L).forEach(id => { if (S.data.blocks[id]) bs[id] = { gx: L[id][0], gy: L[id][1] }; }); if (!confirm(Object.keys(bs).length + '개 구역을 시트 배치대로 놓을까요?')) return; commit({ blockSet: bs, log: '야드맵을 시트 배치로 맞춤' }, '시트 배치 적용 완료'); }, tvzoom: d => set({ tvZoom: zstep(S.tvZoom, +d.d) }),
   task: d => { if (d.t === 'in' && d.here !== '1') return set({ toast: '아직 도착 전 · 도착 처리 후 작업 가능' }); selectTask(d.t, d.id); },
@@ -382,7 +385,8 @@ const H = {
     const labels = f.labels.map((l, i) => (l || '').trim() || String(i + 1));
     const isNew = S.edit === 'new'; const id = isNew ? store.newId('b') : S.edit;
     const order = isNew ? Math.max(0, ...Object.values(S.data.blocks).map(b => b.order)) + 1 : S.data.blocks[id].order;
-    const ch = { blockSet: { [id]: { name, size: f.size, tiers: f.tiers, labels, order, br: !!f.br, bays: f.bays } }, log: (isNew ? '구역 추가 · ' : '구역 수정 · ') + name };
+    const old = isNew ? {} : S.data.blocks[id]; const keep = (old && old.gx !== null && old.gx !== undefined) ? { gx: old.gx, gy: old.gy } : {};
+    const ch = { blockSet: { [id]: Object.assign({ name, size: f.size, tiers: f.tiers, labels, order, br: !!f.br, bays: f.bays }, keep) }, log: (isNew ? '구역 추가 · ' : '구역 수정 · ') + name };
     if (!isNew) ch.expect = { [id]: f.orig };
     S.edit = null; S.ef = null; commit(ch, '구역 저장 완료'); },
   efDel: () => { const b = S.data.blocks[S.edit]; if (b.bays.some(st => st.length)) return set({ toast: '컨이 남아 있는 구역은 삭제할 수 없습니다' }); if (!confirm(b.name + ' 구역을 삭제할까요?')) return; const id = S.edit; S.edit = null; S.ef = null; commit({ blockDel: [id], expect: { [id]: baysKey(b.bays) }, log: '구역 삭제 · ' + b.name }, '구역 삭제 완료'); },
@@ -398,7 +402,7 @@ document.addEventListener('change', e => { const el = e.target; if (el.dataset.a
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
 
 let drag = null;
-document.addEventListener('pointerdown', e => { const h = e.target.closest('[data-drag]'); if (!h) return; const el = h.parentElement; drag = { id: h.dataset.drag, el, sx: e.clientX, sy: e.clientY, l: parseFloat(el.style.left) || 0, t: parseFloat(el.style.top) || 0 }; el.style.zIndex = 5; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.2)'; e.preventDefault(); });
+document.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const h = e.target.closest('[data-drag]'); if (!h) return; const el = h.parentElement; drag = { id: h.dataset.drag, el, sx: e.clientX, sy: e.clientY, l: parseFloat(el.style.left) || 0, t: parseFloat(el.style.top) || 0 }; el.style.zIndex = 5; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.2)'; e.preventDefault(); });
 document.addEventListener('pointermove', e => { if (!drag) return; const k = S._sc || 1; drag.el.style.left = (drag.l + (e.clientX - drag.sx) / k) + 'px'; drag.el.style.top = (drag.t + (e.clientY - drag.sy) / k) + 'px'; });
 document.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null;
   if (Math.abs(e.clientX - d.sx) < 4 && Math.abs(e.clientY - d.sy) < 4) { render(); return; }

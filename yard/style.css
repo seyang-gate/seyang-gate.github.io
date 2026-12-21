@@ -92,3 +92,4 @@ select{height:40px;border-radius:8px;border:1px solid #C9D1DC;font-family:inheri
 .map.abs{position:relative;display:block}
 .bh.drag{cursor:grab;background:#FFF4D6;border-radius:6px;padding:2px 4px;touch-action:none}
 .bh{flex-wrap:nowrap;min-width:0}.bh b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ren{flex-shrink:0;height:26px;padding:0 8px;border-radius:6px;border:1px solid #C99A00;background:#fff;color:#6B4E00;font-size:12px}
