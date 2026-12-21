@@ -1,6 +1,6 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-3';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-3';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-3';
 
 const SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
