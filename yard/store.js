@@ -9,7 +9,7 @@ function baysToMap(bays) { const m = {}; bays.forEach((st, i) => { m[String(i)] 
 function mapToBays(m, n) { const out = []; for (let i = 0; i < n; i++) out.push((m && m[String(i)]) || []); return out; }
 function normBlock(id, d) {
   const n = (d.labels || []).length;
-  return { id, name: d.name, size: d.size, tiers: d.tiers || 5, labels: d.labels || [], order: d.order || 0, bays: mapToBays(d.bays, n) };
+  return { id, name: d.name, size: d.size, tiers: d.tiers || 5, labels: d.labels || [], order: d.order || 0, br: !!d.br, bays: mapToBays(d.bays, n) };
 }
 export function today(offset) {
   const d = new Date(Date.now() + (offset || 0) * 86400000);
@@ -44,6 +44,8 @@ export function demoStore(seed) {
         if (JSON.stringify(data.blocks[id].bays) !== ch.expect[id]) throw new Error('conflict');
       });
       Object.entries(ch.blocks || {}).forEach(([id, bays]) => { data.blocks[id] = Object.assign({}, data.blocks[id], { bays }); });
+      Object.entries(ch.blockSet || {}).forEach(([id, m]) => { data.blocks[id] = Object.assign({ id, bays: [] }, data.blocks[id] || {}, m); });
+      (ch.blockDel || []).forEach(id => { delete data.blocks[id]; });
       Object.entries(ch.jobs || {}).forEach(([id, p]) => { data.jobs[id] = Object.assign({}, data.jobs[id] || {}, p); });
       Object.entries(ch.res || {}).forEach(([id, p]) => { if (p === null) delete data.res[id]; else data.res[id] = Object.assign({}, data.res[id] || {}, p); });
       if (ch.log) data.logs.unshift({ id: 'l' + (seq++), t: Date.now(), txt: ch.log, by: '데모' });
@@ -94,6 +96,8 @@ export async function firebaseStore() {
           if (JSON.stringify(cur.bays) !== ch.expect[id]) throw new Error('conflict');
         }
         Object.entries(ch.blocks || {}).forEach(([id, bays]) => tx.update(ref(site, 'blocks', id), { bays: baysToMap(bays) }));
+        Object.entries(ch.blockSet || {}).forEach(([id, m]) => { const o = Object.assign({}, m); if (o.bays) o.bays = baysToMap(o.bays); tx.set(ref(site, 'blocks', id), o, { merge: !o.bays }); });
+        (ch.blockDel || []).forEach(id => tx.delete(ref(site, 'blocks', id)));
         Object.entries(ch.jobs || {}).forEach(([id, p]) => tx.set(ref(site, 'jobs', id), p, { merge: true }));
         Object.entries(ch.res || {}).forEach(([id, p]) => tx.set(ref(site, 'res', id), p, { merge: true }));
         if (ch.log) tx.set(fs.doc(col(site, 'logs')), { t: Date.now(), txt: ch.log, by: userEmail });

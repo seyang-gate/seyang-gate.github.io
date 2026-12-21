@@ -118,6 +118,7 @@ function mapHTML(mode) {
   const newToday = new Set(S.data.jobs.filter(j => j.status === '적재').map(j => j.cntr));
   const tv = mode === 'tv';
   return '<div class="map">' + blocksSorted().map(b => {
+    const brk = b.br ? '<div class="brk"></div>' : '';
     const nb = b.bays.length; const w = nb * cw + (nb - 1) * 3 + 20;
     const focus = !tv && ((rloc && rloc.block === b.id) || (S.dest && S.dest.block === b.id));
     const dim = need && b.size !== need && !(rloc && rloc.block === b.id);
@@ -161,7 +162,7 @@ function mapHTML(mode) {
       const where = S.dest ? (() => { const bs2 = Array.from(new Set(slots.map(x => b.labels[x[0]]))).join('·'); const ts = slots.map(x => x[1]); return b.name + ' ' + bs2 + '열 ' + (ts.length > 1 ? Math.min.apply(null, ts) + '~' + Math.max.apply(null, ts) : ts[0]) + '단'; })() : '';
       h += '<div class="bar"><span><b>' + esc(S.arm ? rsel.cntr + ' 상차' : (cnt + '개 → ' + where)) + '</b><small>' + esc(ids) + '</small></span><button class="btn" data-a="barCancel">취소</button><button class="btn pri" style="background:' + (S.arm ? '#C2560C' : job ? '#0B7A50' : '#0B3D91') + '" data-a="barOk">' + label + '</button></div>';
     }
-    return h + '</div>';
+    return brk + h + '</div>';
   }).join('') + '</div>';
 }
 function legendHTML() {
@@ -265,7 +266,30 @@ function adminHTML() {
   h += '<div class="card"><h2>직원 계정 권한</h2><p class="muted">계정 자체는 파이어베이스 콘솔 「Authentication → 사용자 추가」에서 만들고, 여기에 이메일과 권한을 넣어 저장합니다.</p>' +
     Object.keys(members).sort().map(e => '<div class="li"><div><b>' + esc(e) + '</b></div><select data-a="mRole" data-e="' + esc(e) + '">' + Object.keys(ROLE_N).map(r => '<option value="' + r + '"' + (members[e] === r ? ' selected' : '') + '>' + ROLE_N[r] + '</option>').join('') + '<option value="">삭제</option></select></div>').join('') +
     '<div class="row"><input class="inp" id="newE" placeholder="직원 이메일"><button class="btn" data-a="mAdd">추가</button></div><button class="btn pri big" data-a="mSave">권한 저장</button></div></div>';
-  return h;
+  h = '<div class="adm">' + h;
+  return h + editorHTML() + '</div>';
+}
+function editorHTML() {
+  const list = blocksSorted();
+  let h = '<div class="two" style="padding-top:0"><div class="card"><h2>구역 편집</h2><p class="muted">순서(▲▼)가 맵에 나오는 순서입니다. 「새 줄」을 켜면 그 구역부터 다음 줄에 놓입니다.</p><div class="list">';
+  h += list.map((b, k) => { const n = b.bays.reduce((a, st) => a + st.length, 0);
+    return '<div class="li' + (S.edit === b.id ? ' sel' : '') + '"><div><b>' + esc(b.name) + (b.br ? ' <em class="badge">새 줄</em>' : '') + '</b><small>' + b.size + 'ft · ' + b.bays.length + '열 · ' + b.tiers + '단 · 컨 ' + n + '개</small></div>' +
+      '<button class="btn sq" data-a="bMove" data-id="' + b.id + '" data-d="-1" aria-label="위로"' + (k === 0 ? ' disabled' : '') + '>▲</button><button class="btn sq" data-a="bMove" data-id="' + b.id + '" data-d="1" aria-label="아래로"' + (k === list.length - 1 ? ' disabled' : '') + '>▼</button><button class="btn" data-a="bEdit" data-id="' + b.id + '">편집</button></div>'; }).join('');
+  h += '</div><button class="btn pri big" data-a="bNew">+ 새 구역 추가</button></div>';
+  if (S.edit) {
+    const f = S.ef;
+    h += '<div class="card"><h2>' + (S.edit === 'new' ? '새 구역' : '구역 수정 · ' + esc((S.data.blocks[S.edit] || {}).name || '')) + '</h2>' +
+      '<label for="efn">구역 이름</label><input id="efn" class="inp" data-a="ef" data-k="name" value="' + esc(f.name) + '">' +
+      '<label>규격</label><div class="row"><button class="btn' + (f.size === '20' ? ' pri' : '') + '" data-a="efSize" data-k="20">20ft</button><button class="btn' + (f.size === '40' ? ' pri' : '') + '" data-a="efSize" data-k="40">40ft</button></div>' +
+      '<label>단수 (높이)</label><div class="row">' + [1, 2, 3, 4, 5, 6].map(t => '<button class="btn sq' + (f.tiers === t ? ' pri' : '') + '" data-a="efTier" data-k="' + t + '">' + t + '</button>').join('') + '</div>' +
+      '<label>열 (' + f.bays.length + '개) · 이름은 칸을 눌러 고칩니다</label><div class="row wrap">' + f.labels.map((l, i) => '<input class="inp lab" data-a="efLab" data-i="' + i + '" value="' + esc(l) + '" title="' + f.bays[i].length + '개 적재">').join('') + '</div>' +
+      '<div class="row wrap"><button class="btn" data-a="efBay" data-k="addL">◀ 왼쪽에 열 추가</button><button class="btn" data-a="efBay" data-k="addR">오른쪽에 열 추가 ▶</button><button class="btn" data-a="efBay" data-k="delL">왼쪽 끝 열 삭제</button><button class="btn" data-a="efBay" data-k="delR">오른쪽 끝 열 삭제</button></div>' +
+      '<label class="row"><input type="checkbox" data-a="efBr"' + (f.br ? ' checked' : '') + '> 이 구역부터 새 줄에 놓기</label>' +
+      '<p class="muted">컨이 있는 열은 지울 수 없고, 쌓인 높이보다 단수를 낮출 수 없습니다.</p>' +
+      '<div class="row"><button class="btn pri big" data-a="efSave">저장</button><button class="btn big" data-a="efCancel">닫기</button></div>' +
+      (S.edit !== 'new' ? '<button class="btn big danger" data-a="efDel">이 구역 삭제 (빈 구역만)</button>' : '') + '</div>';
+  }
+  return h + '</div>';
 }
 function render() {
   if (!S.ready) { $app.innerHTML = '<div class="center">' + (S.err ? esc(S.err) : '불러오는 중…') + '</div>'; return; }
@@ -324,13 +348,35 @@ const H = {
   mRole: (d, el) => { S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); if (el.value) S.members[d.e] = el.value; else delete S.members[d.e]; render(); },
   mAdd: () => { const e = (document.getElementById('newE').value || '').trim().toLowerCase(); if (!e) return; S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); S.members[e] = S.members[e] || 'equip'; render(); },
   mSave: async () => { await store.saveMembers(S.siteId, S.members || {}); set({ members: null, toast: '권한 저장 완료' }); },
+  bEdit: d => { const b = S.data.blocks[d.id]; if (!b) return; set({ edit: d.id, ef: { name: b.name, size: b.size, tiers: b.tiers, labels: b.labels.slice(), bays: b.bays.map(st => st.slice()), br: !!b.br, orig: JSON.stringify(b.bays) } }); },
+  bNew: () => set({ edit: 'new', ef: { name: '', size: '20', tiers: 5, labels: ['1', '2', '3', '4', '5'], bays: [[], [], [], [], []], br: false, orig: null } }),
+  efCancel: () => set({ edit: null, ef: null }),
+  efSize: d => { S.ef.size = d.k; render(); },
+  efTier: d => { const hmax = Math.max(0, ...S.ef.bays.map(st => st.length)); if (+d.k < hmax) return set({ toast: '이미 ' + hmax + '단까지 쌓여 있어 낮출 수 없습니다' }); S.ef.tiers = +d.k; render(); },
+  efBay: d => { const f = S.ef;
+    if (d.k === 'addL') { f.bays.unshift([]); f.labels.unshift(''); }
+    else if (d.k === 'addR') { f.bays.push([]); f.labels.push(String(f.bays.length)); }
+    else { if (f.bays.length <= 1) return set({ toast: '열은 1개 이상이어야 합니다' }); const i = d.k === 'delL' ? 0 : f.bays.length - 1; if (f.bays[i].length) return set({ toast: '그 열에 컨 ' + f.bays[i].length + '개가 있어 지울 수 없습니다' }); f.bays.splice(i, 1); f.labels.splice(i, 1); }
+    render(); },
+  efSave: () => { const f = S.ef; const name = f.name.trim(); if (!name) return set({ toast: '구역 이름을 넣으세요' });
+    if (Object.values(S.data.blocks).some(b => b.name === name && b.id !== S.edit)) return set({ toast: '같은 이름의 구역이 있습니다' });
+    if (f.bays.some(st => st.length) && S.edit !== 'new') { const old = S.data.blocks[S.edit]; if (old.size !== f.size && old.bays.some(st => st.length)) return set({ toast: '컨이 있는 구역은 규격을 바꿀 수 없습니다' }); }
+    const labels = f.labels.map((l, i) => (l || '').trim() || String(i + 1));
+    const isNew = S.edit === 'new'; const id = isNew ? store.newId('b') : S.edit;
+    const order = isNew ? Math.max(0, ...Object.values(S.data.blocks).map(b => b.order)) + 1 : S.data.blocks[id].order;
+    const ch = { blockSet: { [id]: { name, size: f.size, tiers: f.tiers, labels, order, br: !!f.br, bays: f.bays } }, log: (isNew ? '구역 추가 · ' : '구역 수정 · ') + name };
+    if (!isNew) ch.expect = { [id]: f.orig };
+    S.edit = null; S.ef = null; commit(ch, '구역 저장 완료'); },
+  efDel: () => { const b = S.data.blocks[S.edit]; if (b.bays.some(st => st.length)) return set({ toast: '컨이 남아 있는 구역은 삭제할 수 없습니다' }); if (!confirm(b.name + ' 구역을 삭제할까요?')) return; const id = S.edit; S.edit = null; S.ef = null; commit({ blockDel: [id], expect: { [id]: JSON.stringify(b.bays) }, log: '구역 삭제 · ' + b.name }, '구역 삭제 완료'); },
+  bMove: d => { const list = blocksSorted(); const k = list.findIndex(b => b.id === d.id); const j = k + (+d.d); if (j < 0 || j >= list.length) return;
+    const a = list[k], b = list[j]; commit({ blockSet: { [a.id]: { order: b.order }, [b.id]: { order: a.order } } }); },
   login: async () => { try { await store.signIn(document.getElementById('le').value, document.getElementById('lp').value); set({ err: '' }); } catch (e) { set({ err: '로그인 실패: 이메일·비밀번호를 확인하세요' }); } },
   demo: () => { S.user = { email: '데모' }; S.role = 'admin'; start(); },
   logout: async () => { await store.signOut(); location.reload(); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
-document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
-document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
+document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); else if (el.dataset.a === 'efBr') { S.ef.br = el.checked; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
 
 /* ---------- 시작 ---------- */

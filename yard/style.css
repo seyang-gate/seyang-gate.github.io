@@ -82,3 +82,10 @@ select{height:40px;border-radius:8px;border:1px solid #C9D1DC;font-family:inheri
 .login{margin:auto;width:340px;max-width:92%;background:#fff;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:8px}
 .login h1{margin:0 0 8px;font-size:20px}.login label{font-size:13px}.err{color:#8B1A1A;font-size:13px;min-height:18px}
 @media (max-width:900px){.left{width:200px}header nav{margin-left:0;width:100%;overflow:auto}}
+.adm{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.adm .two{flex:none;overflow:visible}
+.brk{flex-basis:100%;height:0}
+.li.sel{border-color:#1E3A5F;background:#F3F7FC}
+.inp.lab{width:72px;text-align:center;padding:0 4px}
+.btn.danger{color:#8B1A1A;border-color:#E8B4B4}
+.btn:disabled{opacity:.35;cursor:default}
+.btn{white-space:nowrap}
