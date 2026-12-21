@@ -1,5 +1,5 @@
 // 데이터 저장소: 파이어베이스(실제) 또는 데모(이 기기 메모리)
-import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261221-5';
+import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261221-6';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
@@ -54,7 +54,8 @@ export function demoStore(seed) {
     },
     newId(prefix) { return prefix + Date.now().toString(36) + (seq++); },
     async seed() { emit(); },
-    async saveMembers(siteId, members) { data.site.members = members; emit(); }
+    async saveMembers(siteId, members) { data.site.members = members; emit(); },
+    async saveField(siteId, field, value) { data.site[field] = value; emit(); }
   };
 }
 
@@ -111,7 +112,8 @@ export async function firebaseStore() {
       seed.forEach(x => b.set(ref(site, 'blocks', x.key), { name: x.name, size: x.size, tiers: x.tiers, labels: x.labels, order: x.order, bays: x.bays }));
       await b.commit();
     },
-    async saveMembers(site, members) { await fs.setDoc(fs.doc(db, 'sites', site), { members }, { merge: true }); },
+    async saveMembers(site, members) { return this.saveField(site, 'members', members); },
+    async saveField(site, field, value) { const r = fs.doc(db, 'sites', site); try { await fs.updateDoc(r, { [field]: value }); } catch (e) { await fs.setDoc(r, { [field]: value }, { merge: true }); } },
     superAdmin: SUPER_ADMIN
   };
 }

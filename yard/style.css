@@ -93,3 +93,7 @@ select{height:40px;border-radius:8px;border:1px solid #C9D1DC;font-family:inheri
 .bh.drag{cursor:grab;background:#FFF4D6;border-radius:6px;padding:2px 4px;touch-action:none}
 .bh{flex-wrap:nowrap;min-width:0}.bh b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ren{flex-shrink:0;height:26px;padding:0 8px;border-radius:6px;border:1px solid #C99A00;background:#fff;color:#6B4E00;font-size:12px}
+.li input[type=color]{width:44px;height:40px;border:1px solid #C9D1DC;border-radius:8px;padding:2px;background:#fff;flex-shrink:0}
+.li .inp{flex:1;min-width:0}
+.pal{padding:8px;border:1px solid #DCE2EA;border-radius:8px}.pal small{font-size:12px;color:#3D4A5C}.pal div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sw2{width:34px;height:34px;border-radius:8px;border:2px solid #fff;outline:1px solid #C9D1DC}

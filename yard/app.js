@@ -1,9 +1,9 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-5';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-5';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-5';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-5';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-6';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-6';
+import { SHEET_LAYOUT } from './layout.js?v=20261221-6';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove } from './logic.js?v=20261221-6';
 
-const SH = {
+const DEF_SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
   MM: { n: '셀라니즈MM', bg: '#6E56B0', fg: '#FFFFFF' }, KEP: { n: '셀라니즈KEP', bg: '#3B4C9B', fg: '#FFFFFF' },
   KH: { n: '금호석유', bg: '#8F5A17', fg: '#FFFFFF' }, BA: { n: '바스프', bg: '#3E7F3A', fg: '#FFFFFF' },
@@ -12,6 +12,11 @@ const SH = {
   LS: { n: '리징(반납보류)', bg: '#A7B0BC', fg: '#1B2433' }, MT: { n: '공컨', bg: '#C8D8C2', fg: '#1B2433' },
   NA: { n: '화주 미지정', bg: '#D9DEE5', fg: '#1B2433' }
 };
+let SH = Object.assign({}, DEF_SH);
+const PALETTE = ['#2F6DB5', '#1C7F7B', '#6E56B0', '#3B4C9B', '#8F5A17', '#3E7F3A', '#A83E72', '#5B6E1E', '#4F4F7A', '#1F4E5F', '#C0392B', '#D35400', '#B7950B', '#117A65', '#1A5276', '#7D3C98', '#AF601A', '#566573', '#0E6655', '#922B21', '#2874A6', '#239B56', '#E67E22', '#F1C40F', '#48C9B0', '#5DADE2', '#AF7AC5', '#EC7063', '#A9CCE3', '#F5B7B1', '#D7BDE2', '#ABEBC6', '#F9E79F', '#C8D8C2', '#A7B0BC', '#D9DEE5'];
+function fgFor(hex) { const h = hex.replace('#', ''); const r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16); return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1B2433' : '#FFFFFF'; }
+function buildSH(site) { const m = Object.assign({}, DEF_SH); const c = (site && site.shippers) || {}; Object.keys(c).forEach(k => { m[k] = Object.assign({}, m[k] || {}, c[k], { fg: fgFor(c[k].bg || (m[k] || {}).bg || '#D9DEE5') }); }); return m; }
+const shKeys = () => Object.keys(SH).filter(k => !SH[k].hidden);
 const shOf = k => SH[k] || SH.NA;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ROLE_N = { admin: '관리자', office: '사무실', equip: '장비', view: '보기 전용' };
@@ -181,7 +186,7 @@ function mapHTML(mode) {
   }).join('') + '</div>' + (useAbs ? '</div>' : '');
 }
 function legendHTML() {
-  return '<div class="legend">' + Object.keys(SH).map(k => '<span><i style="background:' + SH[k].bg + '"></i>' + SH[k].n + '</span>').join('') +
+  return '<div class="legend">' + shKeys().map(k => '<span><i style="background:' + SH[k].bg + '"></i>' + SH[k].n + '</span>').join('') +
     '<span class="sep"></span><span><i class="b" style="border-color:#D62828"></i>반출 긴급</span><span><i class="b" style="border-color:#F08A24"></i>반출 예약</span><span><i class="b" style="border-color:#2FB36B"></i>오늘 반입</span><span><i class="b" style="border-color:#E0A800;border-style:dashed"></i>막고 있는 컨</span><span><i class="b" style="border-color:#0B3D91;background:#DCE7FA"></i>선택</span></div>';
 }
 function guideText() {
@@ -224,7 +229,7 @@ function panelHTML() {
   if (S.panelHidden) return '<button class="chip" data-a="panelOpen">번호 보기 ' + rows.length + '개</button>';
   let h = '<div class="panel"><div class="ph"><div><b>' + title + '</b><small>' + sub + '</small></div><button class="x" data-a="panelClose" aria-label="창 닫기">✕</button></div>';
   h += rows.map(r => '<div class="pr"><span class="no">' + r.no + '</span><span class="sw" style="background:' + shOf(r.sh).bg + '"></span><div><b>' + esc(r.id) + '</b><small>' + esc(shOf(r.sh).n) + ' · ' + esc(r.loc) + (r.note ? ' · ' + esc(r.note) : '') + '</small></div>' + (r.rm ? '<button class="x s" data-a="cell" data-b="' + r.l.block + '" data-i="' + r.l.bay + '" data-t="' + r.l.tier + '" data-id="' + esc(r.id) + '" aria-label="선택 해제">✕</button>' : '') + '</div>').join('');
-  if (!job && isOffice()) h += '<div class="shset"><small>화주 지정 (선택한 컨 전체)</small><div>' + Object.keys(SH).map(k => '<button class="shb" style="background:' + SH[k].bg + ';color:' + SH[k].fg + '" data-a="setSh" data-k="' + k + '">' + SH[k].n + '</button>').join('') + '</div></div>';
+  if (!job && isOffice()) h += '<div class="shset"><small>화주 지정 (선택한 컨 전체)</small><div>' + shKeys().map(k => '<button class="shb" style="background:' + SH[k].bg + ';color:' + SH[k].fg + '" data-a="setSh" data-k="' + k + '">' + SH[k].n + '</button>').join('') + '</div></div>';
   return h + '<p class="hint">번호를 확인한 뒤 맵에서 옮길 곳의 빈 칸을 누르면 이 창이 닫힙니다.</p></div>';
 }
 function eqHTML() {
@@ -268,7 +273,7 @@ function inHTML() {
     '<label for="ic">차량번호</label><input id="ic" class="inp" data-a="inF" data-k="car" value="' + esc(f.car) + '" placeholder="82가 1234">' +
     '<label for="in">컨테이너 번호</label><input id="in" class="inp" data-a="inF" data-k="cntr" value="' + esc(f.cntr) + '" placeholder="CAIU1234567">' +
     '<label>규격</label><div class="row"><button class="btn' + (f.size === '20' ? ' pri' : '') + '" data-a="inSize" data-k="20">20ft</button><button class="btn' + (f.size === '40' ? ' pri' : '') + '" data-a="inSize" data-k="40">40ft</button></div>' +
-    '<label>화주</label><div class="row wrap">' + Object.keys(SH).filter(k => k !== 'LS').map(k => '<button class="shb' + (f.sh === k ? ' on' : '') + '" style="background:' + SH[k].bg + ';color:' + SH[k].fg + '" data-a="inSh" data-k="' + k + '">' + SH[k].n + '</button>').join('') + '</div>' +
+    '<label>화주</label><div class="row wrap">' + shKeys().filter(k => k !== 'LS').map(k => '<button class="shb' + (f.sh === k ? ' on' : '') + '" style="background:' + SH[k].bg + ';color:' + SH[k].fg + '" data-a="inSh" data-k="' + k + '">' + SH[k].n + '</button>').join('') + '</div>' +
     '<button class="btn pri big" data-a="inAdd">반입 예정 등록</button></div>';
   h += '<div class="card"><h2>반입 현황</h2>' + (S.data.jobs.map(j => '<div class="li"><span class="sw" style="background:' + shOf(j.sh).bg + '"></span><div><b>' + esc(j.car) + ' · ' + esc(j.cntr) + '</b><small>' + j.size + 'ft · ' + esc(shOf(j.sh).n) + '</small></div>' + (j.status === '등록' ? '<button class="btn pri" data-a="inArrive" data-id="' + j.id + '">도착 처리</button><button class="btn" data-a="inDel" data-id="' + j.id + '">삭제</button>' : '<em class="badge">' + j.status + '</em>') + '</div>').join('') || '<p class="muted">반입 예정 없음</p>') + '</div></div>';
   return h;
@@ -281,8 +286,21 @@ function adminHTML() {
   h += '<div class="card"><h2>직원 계정 권한</h2><p class="muted">계정 자체는 파이어베이스 콘솔 「Authentication → 사용자 추가」에서 만들고, 여기에 이메일과 권한을 넣어 저장합니다.</p>' +
     Object.keys(members).sort().map(e => '<div class="li"><div><b>' + esc(e) + '</b></div><select data-a="mRole" data-e="' + esc(e) + '">' + Object.keys(ROLE_N).map(r => '<option value="' + r + '"' + (members[e] === r ? ' selected' : '') + '>' + ROLE_N[r] + '</option>').join('') + '<option value="">삭제</option></select></div>').join('') +
     '<div class="row"><input class="inp" id="newE" placeholder="직원 이메일"><button class="btn" data-a="mAdd">추가</button></div><button class="btn pri big" data-a="mSave">권한 저장</button></div></div>';
+  h += shipperHTML();
   h = '<div class="adm">' + h;
   return h + editorHTML() + '</div>';
+}
+function shipperHTML() {
+  const E = S.shEdit || (S.shEdit = JSON.parse(JSON.stringify(SH)));
+  const keys = Object.keys(E).filter(k => !E[k].hidden);
+  const sel = S.shSel && E[S.shSel] ? S.shSel : null;
+  let h = '<div class="two" style="padding-top:0"><div class="card"><h2>화주 관리</h2><p class="muted">「색 고르기」를 누르고 아래 색 중에서 고르거나, 왼쪽 색 칸을 눌러 원하는 색을 직접 고릅니다. 다 고치면 「화주 저장」.</p><div class="list">';
+  h += keys.map(k => '<div class="li' + (sel === k ? ' sel' : '') + '"><input type="color" data-a="shColor" data-k="' + k + '" value="' + E[k].bg + '" aria-label="색"><input class="inp" data-a="shName" data-k="' + k + '" value="' + esc(E[k].n) + '"><button class="btn" data-a="shPick" data-k="' + k + '">' + (sel === k ? '선택됨' : '색 고르기') + '</button>' + (k === 'NA' ? '' : '<button class="btn" data-a="shHide" data-k="' + k + '">숨기기</button>') + '</div>').join('');
+  h += '</div>' + (sel ? '<div class="pal"><small>' + esc(E[sel].n) + ' 색 고르기</small><div>' + PALETTE.map(c => '<button class="sw2" style="background:' + c + '" data-a="shPal" data-c="' + c + '" aria-label="' + c + '"></button>').join('') + '</div></div>' : '');
+  h += '<div class="row"><input class="inp" id="newSh" placeholder="새 화주 이름 (예: 롯데케미칼)"><button class="btn" data-a="shAdd">화주 추가</button></div>';
+  const hidden = Object.keys(E).filter(k => E[k].hidden);
+  if (hidden.length) h += '<p class="muted">숨긴 화주: ' + hidden.map(k => '<button class="btn" data-a="shShow" data-k="' + k + '">' + esc(E[k].n) + ' 다시 쓰기</button>').join(' ') + '</p>';
+  return h + '<button class="btn pri big" data-a="shSave">화주 저장</button><p class="muted">숨긴 화주라도 이미 그 화주로 지정된 컨테이너는 색이 그대로 보입니다.</p></div></div>';
 }
 function editorHTML() {
   const list = blocksSorted();
@@ -317,7 +335,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-5 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-6 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -368,6 +386,15 @@ const H = {
     const rd = new FileReader(); rd.onload = async () => { try { const seed = JSON.parse(rd.result); if (!Array.isArray(seed) || !seed[0] || !seed[0].bays) throw new Error('형식'); if (!confirm(seed.length + '개 구역을 올릴까요?')) return; await store.seed(S.siteId, DEFAULT_SITE.name, seed); set({ toast: '초기 재고 올리기 완료' }); } catch (e) { set({ toast: '파일 오류: ' + e.message }); } }; rd.readAsText(f.files[0]); },
   mRole: (d, el) => { S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); if (el.value) S.members[d.e] = el.value; else delete S.members[d.e]; render(); },
   mAdd: () => { const e = (document.getElementById('newE').value || '').trim().toLowerCase(); if (!e) return; S.members = S.members || Object.assign({}, (S.data.site || {}).members || {}); S.members[e] = S.members[e] || 'equip'; render(); },
+  shPick: d => set({ shSel: S.shSel === d.k ? null : d.k }),
+  shPal: d => { if (!S.shSel) return; S.shEdit[S.shSel].bg = d.c; S.shEdit[S.shSel].fg = fgFor(d.c); render(); },
+  shHide: d => { S.shEdit[d.k].hidden = true; if (S.shSel === d.k) S.shSel = null; render(); },
+  shShow: d => { delete S.shEdit[d.k].hidden; render(); },
+  shAdd: () => { const n = (document.getElementById('newSh').value || '').trim(); if (!n) return; if (Object.values(S.shEdit).some(x => x.n === n)) return set({ toast: '같은 이름의 화주가 있습니다' });
+    const used = new Set(Object.values(S.shEdit).map(x => x.bg)); const c = PALETTE.find(x => !used.has(x)) || PALETTE[0];
+    const k = 'S' + Date.now().toString(36); S.shEdit[k] = { n, bg: c, fg: fgFor(c) }; S.shSel = k; render(); },
+  shSave: async () => { const out = {}; Object.keys(S.shEdit).forEach(k => { const x = S.shEdit[k]; out[k] = { n: x.n, bg: x.bg }; if (x.hidden) out[k].hidden = true; });
+    try { await store.saveField(S.siteId, 'shippers', out); set({ shEdit: null, shSel: null, toast: '화주 저장 완료' }); } catch (e) { set({ toast: '저장 실패: ' + (e.code || e.message) }); } },
   mSave: async () => { await store.saveMembers(S.siteId, S.members || {}); set({ members: null, toast: '권한 저장 완료' }); },
   bEdit: d => { const b = S.data.blocks[d.id]; if (!b) return; set({ edit: d.id, ef: { name: b.name, size: b.size, tiers: b.tiers, labels: b.labels.slice(), bays: b.bays.map(st => st.slice()), br: !!b.br, orig: baysKey(b.bays) } }); },
   bNew: () => set({ edit: 'new', ef: { name: '', size: '20', tiers: 5, labels: ['1', '2', '3', '4', '5'], bays: [[], [], [], [], []], br: false, orig: null } }),
@@ -397,7 +424,7 @@ const H = {
   logout: async () => { await store.signOut(); location.reload(); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return; const f = H[el.dataset.a]; if (f) f(el.dataset, el); });
-document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.a === 'resQ') { S.resQ = el.value; render(); } else if (el.dataset.a === 'inF') { S.inForm[el.dataset.k] = el.value; } else if (el.dataset.a === 'ef') { S.ef[el.dataset.k] = el.value; } else if (el.dataset.a === 'shName') { S.shEdit[el.dataset.k].n = el.value; } else if (el.dataset.a === 'shColor') { S.shEdit[el.dataset.k].bg = el.value; S.shEdit[el.dataset.k].fg = fgFor(el.value); } else if (el.dataset.a === 'efLab') { S.ef.labels[+el.dataset.i] = el.value; } else if (el.dataset.a === 'resDate') { S.resDate = el.value; S.resDay = -1; render(); } });
 document.addEventListener('change', e => { const el = e.target; if (el.dataset.a === 'mRole') H.mRole(el.dataset, el); else if (el.dataset.a === 'efBr') { S.ef.br = el.checked; } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'lp' || e.target.id === 'le')) H.login(); });
 
@@ -420,7 +447,7 @@ function roleFor(email) {
 }
 function start() {
   if (unsub) unsub();
-  unsub = store.subscribe(S.siteId, d => { S.data = d; S.role = roleFor(S.user && S.user.email); render(); }, e => { S.err = '권한이 없거나 연결 오류: ' + (e.code || e.message); render(); });
+  unsub = store.subscribe(S.siteId, d => { S.data = d; SH = buildSH(d.site); S.role = roleFor(S.user && S.user.email); render(); }, e => { S.err = '권한이 없거나 연결 오류: ' + (e.code || e.message); render(); });
   render();
 }
 (async function boot() {
