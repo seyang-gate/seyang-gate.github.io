@@ -1,5 +1,5 @@
 // 데이터 저장소: 파이어베이스(실제) 또는 데모(이 기기 메모리)
-import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261221-9';
+import { FIREBASE_CONFIG, SUPER_ADMIN } from './config.js?v=20261222-1';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 

@@ -99,3 +99,4 @@ select{height:40px;border-radius:8px;border:1px solid #C9D1DC;font-family:inheri
 .sw2{width:34px;height:34px;border-radius:8px;border:2px solid #fff;outline:1px solid #C9D1DC}
 .cell.dsel{outline:3px solid #0B3D91;outline-offset:-3px;filter:brightness(1.15)}
 .cell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mapwrap{touch-action:pan-x pan-y}

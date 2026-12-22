@@ -1,7 +1,7 @@
-import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261221-9';
-import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261221-9';
-import { SHEET_LAYOUT } from './layout.js?v=20261221-9';
-import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261221-9';
+import { hasFirebase, demoStore, firebaseStore, today, hhmm, baysKey } from './store.js?v=20261222-1';
+import { DEFAULT_SITE, SUPER_ADMIN } from './config.js?v=20261222-1';
+import { SHEET_LAYOUT } from './layout.js?v=20261222-1';
+import { findIn, blockersOf, locText, bayIssue, plan, togglePick, computeMove, aboveUnpicked } from './logic.js?v=20261222-1';
 
 const DEF_SH = {
   AT: { n: '셀라니즈AT', bg: '#2F6DB5', fg: '#FFFFFF' }, EM: { n: '셀라니즈EM(9076·9391)', bg: '#1C7F7B', fg: '#FFFFFF' },
@@ -237,8 +237,7 @@ function panelHTML() {
 function eqHTML() {
   const [g, gc] = guideText();
   const showClear = S.sel || S.pick.length || S.dest;
-  return '<div class="eq"><aside class="left">' + panelHTML() + '<div class="lh"><b>작업 목록</b></div><div class="scroll">' + tasksHTML() + '</div><div class="logs"><b>이동 기록</b>' +
-    (S.data.logs.slice(0, 4).map(l => '<div class="lg">' + hhmm(l.t) + ' · ' + esc(l.txt) + '</div>').join('') || '<small>아직 없음</small>') + '</div></aside>' +
+  return '<div class="eq"><aside class="left">' + panelHTML() + '<div class="lh"><b>작업 목록</b></div><div class="scroll">' + tasksHTML() + '</div></aside>' +
     '<section class="main"><div class="top"><div class="guide" style="color:' + gc + '">' + esc(g) + (S.busy ? ' · 저장 중…' : '') + '</div>' +
     (showClear ? '<button class="btn" data-a="clear">선택 해제</button>' : '') +
     (S.role === 'admin' ? '<button class="btn' + (S.layEdit ? ' pri' : '') + '" data-a="layEdit">' + (S.layEdit ? '배치 편집 끝' : '배치 편집') + '</button>' : '') + '<button class="btn sq" data-a="zoom" data-d="-1" aria-label="축소">−</button><span class="zp">' + Math.round(S.zoom * 100) + '%</span><button class="btn sq" data-a="zoom" data-d="1" aria-label="확대">+</button><button class="btn" data-a="zoomFit">전체 보기</button></div>' +
@@ -337,7 +336,7 @@ function render() {
   const outToday = S.data.res.filter(r => r.date === today(0));
   const head = '<header><b>' + esc((S.data.site && S.data.site.name) || DEFAULT_SITE.name) + ' 야드관리</b>' + (store.mode === 'demo' ? '<em class="demo">데모 모드 · 저장 안 됨</em>' : '<em class="live">● 실시간</em>') +
     '<span class="kpi in">반입 대기 ' + S.data.jobs.length + '</span><span class="kpi out">오늘 반출 대기 ' + outToday.length + '</span><nav>' +
-    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1221-9 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
+    tabs.map(t => '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-a="tab" data-k="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><span class="me">버전 1222-1 · ' + esc(S.user.email) + ' (' + (ROLE_N[S.role] || '권한 없음') + ')</span><button class="btn dk" data-a="logout">로그아웃</button></header>';
   let body = '';
   if (!S.role) body = '<div class="center">이 계정(' + esc(S.user.email) + ')은 아직 ' + esc(S.siteId) + ' 사업장 권한이 없습니다. 관리자에게 등록을 요청하세요.</div>';
   else if (S.tab === 'eq') body = eqHTML(); else if (S.tab === 'tv') body = tvHTML(); else if (S.tab === 'res') body = resHTML(); else if (S.tab === 'in') body = inHTML(); else body = adminHTML();
@@ -470,6 +469,56 @@ document.addEventListener('pointerup', () => sdEnd(true));
 document.addEventListener('pointercancel', () => sdEnd(false));
 document.addEventListener('touchmove', e => { if (sd && sd.active) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', e => { if (sd) e.preventDefault(); });
+
+/* 확대·축소: PC는 마우스 휠, 태블릿은 두 손가락 벌리기/오므리기. PC는 빈 곳을 끌어 화면 이동 */
+const ZMIN = 0.4, ZMAX = 2.2;
+function zKey() { return S.tab === 'tv' ? 'tvZoom' : 'zoom'; }
+function zoomAt(newZ, cx, cy) {
+  const k = zKey(); const old = S[k]; newZ = Math.max(ZMIN, Math.min(ZMAX, Math.round(newZ * 100) / 100)); if (newZ === old) return;
+  const w = document.querySelector('.mapwrap'); if (!w) { S[k] = newZ; render(); return; }
+  const r = w.getBoundingClientRect(); const px = cx - r.left, py = cy - r.top; const f = newZ / old;
+  const nl = (w.scrollLeft + px) * f - px, nt = (w.scrollTop + py) * f - py;
+  S[k] = newZ; render();
+  const w2 = document.querySelector('.mapwrap'); if (w2) { w2.scrollLeft = nl; w2.scrollTop = nt; }
+}
+let wheelRaf = null, wheelZ = null;
+document.addEventListener('wheel', e => {
+  const w = e.target.closest && e.target.closest('.mapwrap'); if (!w || e.shiftKey) return;
+  e.preventDefault();
+  const k = zKey(); if (wheelZ === null) wheelZ = S[k];
+  wheelZ = Math.max(ZMIN, Math.min(ZMAX, wheelZ * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  const cx = e.clientX, cy = e.clientY;
+  if (!wheelRaf) wheelRaf = requestAnimationFrame(() => { wheelRaf = null; const z = wheelZ; wheelZ = null; zoomAt(z, cx, cy); });
+}, { passive: false });
+let pinch = null;
+function tdist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+document.addEventListener('touchstart', e => {
+  if (e.touches.length !== 2) return; const w = e.target.closest && e.target.closest('.mapwrap'); if (!w) return;
+  if (sd) { clearTimeout(sd.timer); sd = null; }
+  const m = w.querySelector('.map'); const r = w.getBoundingClientRect();
+  const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2, cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+  pinch = { d0: tdist(e.touches), z0: S[zKey()], cx, cy, m, ox: cx - r.left + w.scrollLeft, oy: cy - r.top + w.scrollTop, f: 1 };
+  if (m) m.style.transformOrigin = pinch.ox + 'px ' + pinch.oy + 'px';
+  e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+  pinch.f = Math.max(ZMIN / pinch.z0, Math.min(ZMAX / pinch.z0, tdist(e.touches) / pinch.d0));
+  const m = pinch.m; if (m) { const base = m.dataset.base || ''; if (!m.dataset.baseSet) { m.dataset.base = m.style.transform || ''; m.dataset.baseSet = '1'; } m.style.transform = (m.dataset.base + ' scale(' + pinch.f + ')').trim(); }
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (!pinch || e.touches.length >= 2) return; const p = pinch; pinch = null;
+  S._skipClick = true; setTimeout(() => { S._skipClick = false; }, 400);
+  zoomAt(p.z0 * p.f, p.cx, p.cy);
+});
+let pan = null;
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return; const w = e.target.closest('.mapwrap'); if (!w) return;
+  const cell = e.target.closest('button.cell'); if (cell && cell.dataset.id) return; if (e.target.closest('[data-drag], .bar, .ren')) return;
+  pan = { w, x: e.clientX, y: e.clientY, sl: w.scrollLeft, st: w.scrollTop, moved: false };
+});
+document.addEventListener('pointermove', e => { if (!pan) return; const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.abs(dx) + Math.abs(dy) > 5) { pan.moved = true; pan.w.style.cursor = 'grabbing'; } if (pan.moved) { pan.w.scrollLeft = pan.sl - dx; pan.w.scrollTop = pan.st - dy; } });
+document.addEventListener('pointerup', () => { if (!pan) return; if (pan.moved) { S._skipClick = true; setTimeout(() => { S._skipClick = false; }, 300); } pan.w.style.cursor = ''; pan = null; });
 
 /* ---------- 시작 ---------- */
 let unsub = null;
